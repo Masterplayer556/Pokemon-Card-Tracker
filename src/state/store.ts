@@ -223,7 +223,10 @@ export async function signIn(email: string, password: string): Promise<string | 
 
 export async function signOut(): Promise<void> {
   const userId = auth.value.userId
-  await supabase.auth.signOut().catch(() => undefined)
+  // Global abmelden; klappt das nicht (z. B. offline), wenigstens auf diesem Gerät –
+  // sonst stellt Supabase die Sitzung beim nächsten Netz wieder her.
+  const { error } = await supabase.auth.signOut().catch((e: unknown) => ({ error: e }))
+  if (error) await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined)
   if (userId) {
     await idbDel(cacheKey(userId)).catch(() => undefined)
     await idbDel(setCacheKey(userId)).catch(() => undefined)
