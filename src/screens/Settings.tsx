@@ -28,7 +28,7 @@ function FactorList<K extends string>(props: {
   labels: Record<K, string>
   values: Record<K, number>
   defaults: Record<K, number>
-  onSave: (v: Record<K, number>) => void
+  onSave: (v: Record<K, number>) => Promise<boolean>
 }) {
   const [draft, setDraft] = useState<Record<K, string>>(() => toDraft(props.values))
   useEffect(() => setDraft(toDraft(props.values)), [JSON.stringify(props.values)])
@@ -52,7 +52,8 @@ function FactorList<K extends string>(props: {
       return
     }
     const next = { ...props.values, [k]: Math.round(n) / 100 }
-    if (next[k] !== props.values[k]) props.onSave(next)
+    // Nicht gespeichert (z. B. offline): wieder den gespeicherten Wert zeigen
+    if (next[k] !== props.values[k]) void props.onSave(next).then((ok) => ok || setDraft(toDraft(props.values)))
   }
 
   return (
@@ -182,7 +183,7 @@ export function Settings() {
             labels={Object.fromEntries(CONDITIONS.map((c) => [c, `${c} – ${CONDITION_LABEL[c]}`])) as Record<Condition, string>}
             values={s.condition_factors}
             defaults={DEFAULT_CONDITION_FACTORS}
-            onSave={(v) => void saveSettings({ condition_factors: v })}
+            onSave={(v) => saveSettings({ condition_factors: v })}
           />
         </section>
 
@@ -195,7 +196,7 @@ export function Settings() {
             labels={LANG_LABEL}
             values={s.lang_factors}
             defaults={DEFAULT_LANG_FACTORS}
-            onSave={(v) => void saveSettings({ lang_factors: v })}
+            onSave={(v) => saveSettings({ lang_factors: v })}
           />
           <div class="small muted" style={{ marginTop: '8px' }}>
             Cardmarket trennt Preise nicht nach Sprache. Mit z. B. DE = 80 % werden deutsche Karten tiefer bewertet.
