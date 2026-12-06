@@ -237,14 +237,14 @@ export function Collection() {
 
       <Sheet open={sheet} title="Filter & Sortierung" onClose={() => setSheet(false)}>
         <div class="stack">
-          <Field label="Sortieren nach">
+          <Field label="Sortieren nach" group>
             <Chips
               value={f.sort}
               onChange={(v) => update({ sort: v })}
               options={(Object.keys(SORT_LABEL) as Sort[]).map((s) => ({ value: s, label: SORT_LABEL[s] }))}
             />
           </Field>
-          <Field label="Status">
+          <Field label="Status" group>
             <Chips
               value={f.status}
               onChange={(v) => update({ status: v })}

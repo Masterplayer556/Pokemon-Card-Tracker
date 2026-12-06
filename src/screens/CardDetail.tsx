@@ -588,7 +588,7 @@ function ItemSheet(props: { item: ItemRow | null; variants: { key: string; label
   return (
     <Sheet open={!!item} title="Exemplar bearbeiten" onClose={props.onClose}>
       <div class="stack">
-        <Field label="Variante">
+        <Field label="Variante" group>
           <Chips
             value={live.variant}
             onChange={(v) => void updateItem(live.id, { variant: v })}
@@ -598,7 +598,7 @@ function ItemSheet(props: { item: ItemRow | null; variants: { key: string; label
             }))}
           />
         </Field>
-        <Field label="Zustand">
+        <Field label="Zustand" group>
           <Chips
             value={live.condition}
             onChange={(c: Condition) => void updateItem(live.id, { condition: c })}
@@ -627,7 +627,7 @@ function ItemSheet(props: { item: ItemRow | null; variants: { key: string; label
           Kauf & Notiz speichern
         </button>
 
-        <Field label="Eigenes Foto">
+        <Field label="Eigenes Foto" group>
           {photo ? <img class="photo-full" src={photo} alt="Eigenes Foto" /> : null}
           <div class="row" style={{ marginTop: '8px' }}>
             <input ref={fileRef} type="file" accept="image/*" capture="environment" class="visually-hidden" onChange={onPhoto} />

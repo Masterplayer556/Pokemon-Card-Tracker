@@ -131,10 +131,10 @@ export function AddForm(props: {
 
   return (
     <form class="stack" onSubmit={submit}>
-      <Field label="Variante">
+      <Field label="Variante" group>
         <Chips value={variant} onChange={setVariant} options={rc.variants.map((v) => ({ value: v.key, label: v.label }))} label="Variante" />
       </Field>
-      <Field label="Zustand">
+      <Field label="Zustand" group>
         <Chips
           value={condition}
           onChange={setCondition}
