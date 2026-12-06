@@ -216,12 +216,30 @@ export function toCardRow(rc: ResolvedCard): CardRow {
   }
 }
 
+/**
+ * Zeilen für die Tabelle ct_prices. Nur echte Tabellenspalten übernehmen: Preise aus der
+ * View ct_my_prices tragen zusätzlich day_7d, cm_trend_7d … – die würde PostgREST beim
+ * Upsert ablehnen ("column not found").
+ */
 export function toPriceRows(rc: Pick<ResolvedCard, 'cardId' | 'market' | 'setId' | 'prices'>, fetchedAt = new Date().toISOString()): PriceRow[] {
   return rc.prices.map((p) => ({
     card_id: rc.cardId,
     market: rc.market,
     set_id: rc.setId,
+    variant: p.variant,
+    specific: p.specific,
+    cm_trend: p.cm_trend,
+    cm_avg: p.cm_avg,
+    cm_low: p.cm_low,
+    cm_avg1: p.cm_avg1,
+    cm_avg7: p.cm_avg7,
+    cm_avg30: p.cm_avg30,
+    tcp_market: p.tcp_market,
+    tcp_low: p.tcp_low,
+    tcp_mid: p.tcp_mid,
+    tcp_high: p.tcp_high,
+    cm_updated: p.cm_updated,
+    tcp_updated: p.tcp_updated,
     fetched_at: fetchedAt,
-    ...p,
   }))
 }
