@@ -128,7 +128,8 @@ export function SetDetail(props: { market: Market; setId: string }) {
           <div class="grid">
             {visible.map((c) => {
               const count = owned.get(c.id) ?? 0
-              const href = paths.card(lang, c.id)
+              // DE und EN teilen sich ein Set: Karte in der Sprache öffnen, in der ich sie habe
+              const href = paths.card(g?.ownedLang.get(c.id) ?? lang, c.id)
               const price = count ? null : priceOf(c.id)
               return (
                 <a key={c.id} class={`tile ${count ? '' : 'missing'}`} href={href} onClick={(e) => (e.preventDefault(), go(href))}>
