@@ -2,6 +2,7 @@ import { useMemo, useState } from 'preact/hooks'
 import { CardImage, Cond, Gain, Header, Illustration, Money, PctBadge, Rarity, Segmented } from '../components/ui'
 import { isFoil } from '../lib/cardinfo'
 import { LineChart, type Point } from '../components/LineChart'
+import { NoData } from '../components/NoData'
 import { addDays, formatDate, formatDateTime, formatMoney, todayISO } from '../lib/format'
 import { priceTrend } from '../lib/pricing'
 import type { Currency, SnapshotRow } from '../lib/types'
@@ -126,7 +127,18 @@ export function Overview() {
   const job = d?.lastJob
   const sub = job?.finished_at ? `Preise vom ${formatDateTime(job.finished_at)}` : 'Preise werden täglich um ca. 18 Uhr aktualisiert'
 
-  if (d && d.items.length === 0) {
+  if (!d) {
+    return (
+      <>
+        <Header title="Card Tracker" />
+        <div class="page">
+          <NoData />
+        </div>
+      </>
+    )
+  }
+
+  if (d.items.length === 0) {
     return (
       <>
         <Header title="Card Tracker" />
