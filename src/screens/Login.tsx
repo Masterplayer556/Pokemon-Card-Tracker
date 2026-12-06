@@ -1,4 +1,5 @@
 import { useState } from 'preact/hooks'
+import { Dex } from '../components/ui'
 import { resetPassword, signIn } from '../state/store'
 
 export function Logo(props: { size?: number }) {
@@ -44,6 +45,7 @@ export function Login() {
   return (
     <div class="login">
       <div class="login-top">
+        <Dex />
         <Logo />
         <h1>Card Tracker</h1>
         <div>Deine Pokémon-Sammlung</div>

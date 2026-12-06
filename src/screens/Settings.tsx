@@ -18,6 +18,7 @@ import {
   settings,
   signOut,
 } from '../state/store'
+import { setThemePref, themePref, type ThemePref } from '../state/theme'
 import { toast } from '../state/ui'
 
 
@@ -113,6 +114,35 @@ export function Settings() {
     <>
       <Header title="Einstellungen" />
       <div class="page">
+        <section class="section">
+          <h2 class="section-title">Darstellung</h2>
+          <div class="theme-preview" role="radiogroup" aria-label="Darstellung">
+            {(
+              [
+                ['system', 'Automatisch'],
+                ['light', 'Hell'],
+                ['dark', 'Dunkel'],
+              ] as [ThemePref, string][]
+            ).map(([v, label]) => (
+              <button
+                key={v}
+                role="radio"
+                aria-checked={themePref.value === v}
+                class={`theme-option ${themePref.value === v ? 'active' : ''}`}
+                onClick={() => setThemePref(v)}
+              >
+                <div class={`theme-swatch ${v}`}>
+                  <i />
+                </div>
+                {label}
+              </button>
+            ))}
+          </div>
+          <div class="small muted" style={{ marginTop: '8px' }}>
+            Automatisch folgt der Einstellung deines iPhones (Hell/Dunkel).
+          </div>
+        </section>
+
         <section class="section">
           <h2 class="section-title">Währung</h2>
           <Chips<Currency>

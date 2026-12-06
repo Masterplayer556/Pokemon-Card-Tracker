@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'preact/hooks'
-import { CardImage, Gain, Header, Money, PctBadge, Segmented } from '../components/ui'
+import { CardImage, Cond, Gain, Header, Illustration, Money, PctBadge, Rarity, Segmented } from '../components/ui'
+import { isFoil } from '../lib/cardinfo'
 import { LineChart, type Point } from '../components/LineChart'
 import { addDays, formatDate, formatDateTime, formatMoney, todayISO } from '../lib/format'
 import { priceTrend } from '../lib/pricing'
@@ -37,17 +38,21 @@ function marketChange(list: Evaluated[], days: 7 | 30): { change: number; pct: n
   return { change: now - before, pct: now / before - 1, covered }
 }
 
-function ItemRowLink(props: { e: Evaluated; cur: Currency; right: preact.ComponentChildren }) {
+function ItemRowLink(props: { e: Evaluated; cur: Currency; right: preact.ComponentChildren; rank?: number }) {
   const { item, card } = props.e
   return (
     <a class="list-item" href={paths.card(item.lang, item.card_id)} onClick={(ev) => (ev.preventDefault(), go(paths.card(item.lang, item.card_id)))}>
+      {props.rank ? <span class="rank num">{props.rank}</span> : null}
       <div class="thumb">
-        <CardImage image={card?.image} name={card?.name ?? item.card_id} />
+        <CardImage image={card?.image} name={card?.name ?? item.card_id} foil={isFoil(item.variant)} />
       </div>
       <div class="grow">
         <div class="title ellipsis">{card?.name ?? item.card_id}</div>
         <div class="sub ellipsis">
-          {setName(item.set_id, item.lang)} · {LANG_SHORT[item.lang]} · {variantLabel(item.variant)} · {item.condition}
+          {setName(item.set_id, item.lang)} · {LANG_SHORT[item.lang]} · {variantLabel(item.variant)}
+        </div>
+        <div class="sub">
+          <Cond c={item.condition} /> {card?.rarity ? <Rarity rarity={card.rarity} short /> : null}
         </div>
       </div>
       <div class="end">{props.right}</div>
@@ -127,6 +132,7 @@ export function Overview() {
         <Header title="Card Tracker" />
         <div class="page">
           <div class="empty">
+            <Illustration />
             <h2>Willkommen!</h2>
             <p>Erfasse deine erste Karte – per Suche oder mit der Schnellerfassung für viele Karten.</p>
             <div class="stack" style={{ maxWidth: '320px', margin: '20px auto 0' }}>
@@ -147,23 +153,23 @@ export function Overview() {
     <>
       <Header title="Card Tracker" sub={sub} />
       <div class="page">
-        <section class="section">
-          <div class="muted small" style={{ fontWeight: 600 }}>
+        <section class="section hero">
+          <div class="eyebrow">
             Gesamtwert · {owned.length} {owned.length === 1 ? 'Karte' : 'Karten'}
           </div>
           <div class="hero-value">{formatMoney(sum.value, cur)}</div>
-          <div class="row" style={{ marginTop: '6px', flexWrap: 'wrap', gap: '6px 14px' }}>
-            <span class="small">
-              <span class="muted">7 Tage </span>
-              {ch7 ? <Gain value={ch7.change} cur={cur} pct={ch7.pct} /> : <span class="muted">– noch kein Verlauf</span>}
+          <div class="hero-changes">
+            <span class="change">
+              <span class="muted">7 Tage</span>
+              {ch7 ? <Gain value={ch7.change} cur={cur} pct={ch7.pct} /> : <span class="muted">noch kein Verlauf</span>}
             </span>
-            <span class="small">
-              <span class="muted">30 Tage </span>
-              {ch30 ? <Gain value={ch30.change} cur={cur} pct={ch30.pct} /> : <span class="muted">– noch kein Verlauf</span>}
+            <span class="change">
+              <span class="muted">30 Tage</span>
+              {ch30 ? <Gain value={ch30.change} cur={cur} pct={ch30.pct} /> : <span class="muted">noch kein Verlauf</span>}
             </span>
           </div>
           {sum.withoutPrice > 0 ? (
-            <div class="small muted" style={{ marginTop: '4px' }}>
+            <div class="small muted" style={{ marginTop: '10px' }}>
               {sum.withoutPrice} {sum.withoutPrice === 1 ? 'Karte' : 'Karten'} ohne Preis – im Kartendetail manuell erfassen.
             </div>
           ) : null}
@@ -236,8 +242,8 @@ export function Overview() {
           <section class="section">
             <h2 class="section-title">Top 5 wertvollste</h2>
             <div class="list">
-              {top5.map((e) => (
-                <ItemRowLink key={e.item.id} e={e} cur={cur} right={<b class="num">{formatMoney(e.r.value, cur)}</b>} />
+              {top5.map((e, i) => (
+                <ItemRowLink key={e.item.id} e={e} cur={cur} rank={i + 1} right={<b class="num">{formatMoney(e.r.value, cur)}</b>} />
               ))}
             </div>
           </section>

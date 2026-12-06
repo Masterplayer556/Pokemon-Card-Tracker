@@ -14,6 +14,7 @@ export interface SetGroup {
   langs: Lang[]
   set: SetRow | undefined
   logo: string | null
+  symbol: string | null
   official: number | null
   total: number | null
   /** Karten-ID → Anzahl Exemplare im Besitz */
@@ -98,6 +99,7 @@ export function buildSetGroups(p: {
       langs,
       set,
       logo: set?.logo ?? p.sets.get(`${g.setId}|en`)?.logo ?? null,
+      symbol: set?.symbol ?? p.sets.get(`${g.setId}|en`)?.symbol ?? null,
       official,
       total,
       owned: g.owned,

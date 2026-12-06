@@ -44,7 +44,9 @@ function TabBar() {
                 <Icon />
               </span>
             ) : (
-              <Icon />
+              <span class="tab-icon">
+                <Icon />
+              </span>
             )}
             <span>{t.label}</span>
           </a>
