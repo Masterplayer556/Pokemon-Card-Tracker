@@ -145,7 +145,8 @@ export function Collection() {
     let value = 0
     for (const g of groups) {
       count += g.items.length
-      value += f.status === 'sold' ? (g.sale ?? 0) : (g.value ?? 0)
+      // "Alle": Wert im Besitz plus Erlös der verkauften Exemplare (wie die Kacheln)
+      value += f.status === 'sold' ? (g.sale ?? 0) : f.status === 'all' ? (g.value ?? 0) + (g.sale ?? 0) : (g.value ?? 0)
     }
     return { count, value }
   }, [groups, f.status])
@@ -231,7 +232,7 @@ export function Collection() {
         ) : (
           <div class="grid">
             {groups.map((g) => (
-              <Tile key={g.key} g={g} sold={f.status === 'sold'} />
+              <Tile key={g.key} g={g} status={f.status} />
             ))}
           </div>
         )}
@@ -311,19 +312,23 @@ export function Collection() {
   )
 }
 
-function Tile(props: { g: Group; sold: boolean }) {
+function Tile(props: { g: Group; status: Filters['status'] }) {
   const { g } = props
   const cur = currency.value
   const name = g.card?.name ?? g.cardId
   const href = paths.card(g.lang, g.cardId)
   const td = direction(g.trend, 0.01)
-  const amount = props.sold ? g.sale : g.value
+  // "Alle": Wert im Besitz plus Erlös verkaufter Exemplare – sonst zeigten nur noch verkaufte
+  // Karten "kein Preis"
+  const amount =
+    props.status === 'sold' ? g.sale : props.status === 'all' && g.sale !== null ? (g.value ?? 0) + g.sale : g.value
+  const sold = props.status === 'sold'
   return (
     <a class="tile" href={href} onClick={(e) => (e.preventDefault(), go(href))}>
       <CardImage image={g.card?.image} name={name} number={g.card?.local_id} foil={g.items.some((e) => isFoil(e.item.variant))}>
         {g.lang !== 'de' ? <span class="badge-tl">{LANG_SHORT[g.lang]}</span> : null}
         {g.items.length > 1 ? <span class="badge-tr red">×{g.items.length}</span> : null}
-        {td !== 'flat' && !props.sold ? (
+        {td !== 'flat' && !sold ? (
           <span class={`badge-bl ${td}`}>
             {formatPctChange(g.trend, 0)}
           </span>
