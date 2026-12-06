@@ -3,7 +3,7 @@ import { IconFilter, IconSearch } from '../components/icons'
 import { CardImage, Chips, Field, Header, Illustration, Sheet, SkeletonGrid } from '../components/ui'
 import { isFoil } from '../lib/cardinfo'
 import { compareLocalId } from '../lib/cardnumber'
-import { direction, formatMoney, formatPctChange } from '../lib/format'
+import { direction, formatMoney, formatPctChange, isoInZurich } from '../lib/format'
 import { priceTrend } from '../lib/pricing'
 import type { CardRow, Condition, Lang } from '../lib/types'
 import { CONDITION_LABEL, CONDITIONS, LANG_LABEL, LANG_SHORT, LANGS } from '../lib/types'
@@ -104,7 +104,7 @@ export function Collection() {
           value: null,
           gain: null,
           sale: null,
-          latest: item.created_at,
+          latest: '',
           trend: t && t.basis === 'history' ? t.pct : null,
         }
         map.set(key, g)
@@ -113,7 +113,9 @@ export function Collection() {
       if (r.value !== null) g.value = (g.value ?? 0) + r.value
       if (r.gain !== null) g.gain = (g.gain ?? 0) + r.gain
       if (r.sale !== null) g.sale = (g.sale ?? 0) + r.sale
-      const d = item.purchase_date ?? item.created_at
+      // Einheitlicher Schlüssel pro Exemplar: Kaufdatum (sonst Erfassungstag) und bei
+      // gleichem Tag die Erfassungszeit. Vorher wurden Kauf- und Erfassungsdatum gemischt.
+      const d = `${item.purchase_date ?? isoInZurich(new Date(item.created_at))}|${item.created_at}`
       if (d > g.latest) g.latest = d
     }
     const list = [...map.values()]
