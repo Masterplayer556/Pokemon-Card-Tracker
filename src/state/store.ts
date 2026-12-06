@@ -418,8 +418,17 @@ async function saveCatalog(rc: ResolvedCard): Promise<void> {
   update((d) => {
     const cards = d.cards.filter((x) => !(x.card_id === cardRow.card_id && x.lang === cardRow.lang))
     cards.push(cardRow)
-    const keys = new Set(priceRows.map((r) => priceKey(r.card_id, r.market, r.variant)))
-    const prices = d.prices.filter((x) => !keys.has(priceKey(x.card_id, x.market, x.variant))).concat(priceRows)
+    // Frische Zeilen haben keine Werte von vor 7/30 Tagen (kommen aus der View ct_my_prices):
+    // die bisherigen übernehmen, sonst verschwindet der Trend bis zum nächsten Sync.
+    const old = new Map(d.prices.map((x) => [priceKey(x.card_id, x.market, x.variant), x]))
+    const fresh = priceRows.map((r) => {
+      const o = old.get(priceKey(r.card_id, r.market, r.variant))
+      if (!o) return r
+      const { day_7d, cm_trend_7d, tcp_market_7d, day_30d, cm_trend_30d, tcp_market_30d } = o
+      return { ...r, day_7d, cm_trend_7d, tcp_market_7d, day_30d, cm_trend_30d, tcp_market_30d }
+    })
+    const keys = new Set(fresh.map((r) => priceKey(r.card_id, r.market, r.variant)))
+    const prices = d.prices.filter((x) => !keys.has(priceKey(x.card_id, x.market, x.variant))).concat(fresh)
     return { ...d, cards, prices }
   })
 }
