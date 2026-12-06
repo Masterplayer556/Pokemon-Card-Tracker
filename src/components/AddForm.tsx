@@ -118,7 +118,7 @@ export function AddForm(props: {
         const ids = items.map((i) => i.id)
         toast(`✓ ${rc.name}${items.length > 1 ? ` ×${items.length}` : ''} hinzugefügt`, 'ok', {
           label: 'Rückgängig',
-          run: () => void deleteItems(ids).then(() => toast('Rückgängig gemacht', 'info')),
+          run: () => void deleteItems(ids).then((ok) => ok && toast('Rückgängig gemacht', 'info')),
         })
         props.onAdded?.(items, input)
       }

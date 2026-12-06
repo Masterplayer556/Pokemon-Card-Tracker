@@ -538,11 +538,25 @@ export async function deleteItem(item: ItemRow): Promise<boolean> {
 }
 
 /** Mehrere Exemplare rückgängig machen (z. B. direkt nach dem Erfassen). */
-export async function deleteItems(ids: string[]): Promise<void> {
-  if (!requireOnline() || ids.length === 0) return
-  const { error } = await supabase.from('ct_items').delete().in('id', ids)
-  if (error) throw error
+export async function deleteItems(ids: string[]): Promise<boolean> {
+  if (ids.length === 0) return true
+  if (!requireOnline()) return false
+  const photos = (data.value?.items ?? []).filter((i) => ids.includes(i.id) && i.photo_path).map((i) => i.photo_path!)
+  const { error } = await supabase
+    .from('ct_items')
+    .delete()
+    .in('id', ids)
+    .then(
+      (r) => r,
+      (e: unknown) => ({ error: e as Error }),
+    )
+  if (error) {
+    toast(`Rückgängig fehlgeschlagen: ${error.message}`, 'error')
+    return false
+  }
+  if (photos.length) await supabase.storage.from(PHOTO_BUCKET).remove(photos).catch(() => undefined)
   update((d) => ({ ...d, items: d.items.filter((i) => !ids.includes(i.id)) }))
+  return true
 }
 
 // ---------- Fotos ----------
