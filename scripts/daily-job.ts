@@ -289,9 +289,22 @@ async function main() {
     const ownedPrices: PriceRow[] = DRY_RUN ? priceRows : []
     if (!DRY_RUN) {
       for (let i = 0; i < ownedIds.length; i += 150) {
-        const { data, error } = await db.from('ct_prices').select('*').in('card_id', ownedIds.slice(i, i + 150))
-        if (error) throw new Error(`ct_prices: ${error.message}`)
-        ownedPrices.push(...((data ?? []) as PriceRow[]))
+        // Seitenweise: pro Karte gibt es mehrere Preiszeilen (Varianten × Markt), 150 Karten
+        // können mehr als die 1000 Zeilen ergeben, die PostgREST pro Anfrage höchstens liefert.
+        const chunk = ownedIds.slice(i, i + 150)
+        for (let from = 0; ; from += 1000) {
+          const { data, error } = await db
+            .from('ct_prices')
+            .select('*')
+            .in('card_id', chunk)
+            .order('card_id')
+            .order('market')
+            .order('variant')
+            .range(from, from + 999)
+          if (error) throw new Error(`ct_prices: ${error.message}`)
+          ownedPrices.push(...((data ?? []) as PriceRow[]))
+          if (!data || data.length < 1000) break
+        }
       }
     }
     const settings = new Map((await selectAll<SettingsRow>('ct_settings')).map((s) => [s.user_id!, s]))
