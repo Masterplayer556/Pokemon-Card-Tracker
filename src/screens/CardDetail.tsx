@@ -481,10 +481,11 @@ function PriceHistory(props: { cardId: string; lang: Lang; variant: string; sour
 function ItemLine(props: { item: ItemRow; r: ItemResult; cur: Currency; onClick: () => void }) {
   const { item, r, cur } = props
   const [thumb, setThumb] = useState<string | null>(null)
+  // updated_at: Ein ersetztes Foto hat denselben Pfad ({user}/{item}.webp) – neu laden
   useEffect(() => {
     if (item.photo_path) void photoUrl(item.photo_path).then(setThumb)
     else setThumb(null)
-  }, [item.photo_path])
+  }, [item.photo_path, item.updated_at])
   return (
     <button class="list-item" onClick={props.onClick}>
       {thumb ? <img class="photo-thumb" src={thumb} alt="Eigenes Foto" loading="lazy" /> : null}
@@ -547,7 +548,7 @@ function ItemSheet(props: { item: ItemRow | null; variants: { key: string; label
   useEffect(() => {
     setPhoto(null)
     if (live?.photo_path) void photoUrl(live.photo_path).then(setPhoto)
-  }, [live?.photo_path])
+  }, [live?.photo_path, live?.updated_at])
 
   if (!live) return null
 
