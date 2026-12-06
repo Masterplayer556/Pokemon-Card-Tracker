@@ -327,6 +327,12 @@ async function doRefresh(): Promise<void> {
       lastJob: (jobRes.data as JobRunRow | null) ?? null,
       syncedAt: new Date().toISOString(),
     }
+    if (auth.value.status !== 'in' || auth.value.userId !== userId) {
+      // Inzwischen abgemeldet oder anderer Nutzer: Daten nicht anzeigen und nicht cachen.
+      if (auth.value.status === 'in') resyncPending = true
+      else syncState.value = { state: 'idle' }
+      return
+    }
     if (localRev !== startRev) {
       // Während des Syncs wurde lokal etwas geändert (z. B. Karte erfasst): Die geladenen
       // Daten sind älter und würden die Änderung verschlucken → verwerfen und neu laden.
