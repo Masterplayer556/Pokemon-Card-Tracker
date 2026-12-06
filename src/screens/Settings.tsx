@@ -17,6 +17,7 @@ import {
   setName,
   settings,
   signOut,
+  syncState,
 } from '../state/store'
 import { setThemePref, themePref, type ThemePref } from '../state/theme'
 import { toast } from '../state/ui'
@@ -80,6 +81,17 @@ function FactorList<K extends string>(props: {
       </button>
     </div>
   )
+}
+
+/** Nach einem Sync ehrlich melden, ob er geklappt hat (refresh() selbst wirft nie). */
+async function syncWithFeedback(run: () => Promise<void>, okText: string): Promise<void> {
+  await run()
+  // Ein verworfener Sync (lokale Änderung während des Ladens) startet sofort neu – abwarten
+  for (let i = 0; i < 3 && syncState.value.state === 'syncing'; i++) await refresh()
+  const s = syncState.value
+  if (auth.value.offline || s.state === 'offline') toast('Offline – nicht synchronisiert.', 'error')
+  else if (s.state === 'error') toast(`Synchronisieren fehlgeschlagen${s.message ? `: ${s.message}` : ''}`, 'error')
+  else toast(okText)
 }
 
 export function Settings() {
@@ -211,13 +223,13 @@ export function Settings() {
                 </div>
               </div>
             </div>
-            <button class="list-item" onClick={() => void refresh().then(() => toast('Synchronisiert'))}>
+            <button class="list-item" onClick={() => void syncWithFeedback(refresh, 'Synchronisiert')}>
               <div class="grow title">Jetzt synchronisieren</div>
             </button>
             <button
               class="list-item"
               onClick={() => {
-                if (confirm('Lokalen Cache (Bilder, Offline-Daten) leeren und neu laden?')) void clearLocalCache().then(() => toast('Cache geleert'))
+                if (confirm('Lokalen Cache (Bilder, Offline-Daten) leeren und neu laden?')) void syncWithFeedback(clearLocalCache, 'Cache geleert')
               }}
             >
               <div class="grow title">Lokalen Cache leeren</div>
