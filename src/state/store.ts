@@ -8,6 +8,7 @@ import { fetchFx, fxForDay } from '../lib/fx'
 import { evaluateItem, makeContext, priceKey, type ItemResult } from '../lib/pricing'
 import { PHOTO_BUCKET, selectAll, supabase } from '../lib/supabase'
 import { tcgdex } from '../lib/tcgdex'
+import { replace } from './router'
 import type {
   CardRow,
   Condition,
@@ -173,7 +174,7 @@ export async function bootstrap(): Promise<void> {
       auth.value = { status: 'in', userId: session?.user.id, email: session?.user.email, recovery: true }
       // Zum Dialog "Neues Passwort". auth-js hat den Token-Hash schon geleert; location.replace
       // löst (anders als history.replaceState) hashchange aus, also wechselt der Router mit.
-      if (location.hash !== '#/einstellungen') location.replace('#/einstellungen')
+      replace('#/einstellungen')
       return
     }
     if (event === 'SIGNED_OUT') {
