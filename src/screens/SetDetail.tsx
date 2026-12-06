@@ -18,28 +18,39 @@ export function SetDetail(props: { market: Market; setId: string }) {
   const g = groups.find((x) => x.setId === props.setId && x.market === props.market)
   const [pref, setPref] = useState(() => loadPref('setdetail', { show: 'all' as Show, secret: true }))
   const [liveCards, setLiveCards] = useState<SetCard[] | null>(null)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [detTried, setDetTried] = useState(false)
   const det = setDetails.value
 
   useEffect(() => {
-    void loadSetDetails()
+    void loadSetDetails().finally(() => setDetTried(true))
   }, [])
 
   // Fallback: Kartenliste noch nicht in der DB → direkt von TCGdex
   const lang: Lang = g?.displayLang ?? (props.market === 'intl' ? 'de' : (props.market as Lang))
+  // Auch wenn die Set-Details nicht geladen werden konnten (offline ohne Cache) – dann zeigt
+  // der Fallback wenigstens eine Fehlermeldung statt eines endlosen Spinners.
   useEffect(() => {
-    if (!det || g?.cards) return
+    if ((!det && !detTried) || g?.cards) return
     let cancelled = false
+    setLoadError(null)
     Promise.all([tcgdex.set(lang, props.setId), lang === 'de' ? tcgdex.set('en', props.setId).catch(() => null) : Promise.resolve(null)])
       .then(([s, en]) => {
-        if (cancelled || !s) return
+        if (cancelled) return
+        if (!s) {
+          setLoadError('Kartenliste für dieses Set nicht gefunden.')
+          return
+        }
         const enImages = new Map((en?.cards ?? []).map((c) => [c.id, c.image ?? null]))
         setLiveCards(s.cards.map((c) => ({ id: c.id, localId: String(c.localId), name: c.name, image: c.image ?? enImages.get(c.id) ?? null })))
       })
-      .catch(() => undefined)
+      .catch(() => {
+        if (!cancelled) setLoadError(navigator.onLine ? 'Kartenliste konnte nicht geladen werden.' : 'Offline – Kartenliste nicht verfügbar.')
+      })
     return () => {
       cancelled = true
     }
-  }, [det, g?.cards, lang, props.setId])
+  }, [det, detTried, g?.cards, lang, props.setId])
 
   const update = (patch: Partial<typeof pref>) => {
     const next = { ...pref, ...patch }
@@ -121,7 +132,11 @@ export function SetDetail(props: { market: Market; setId: string }) {
         </label>
 
         {!cards ? (
-          <Spinner />
+          loadError ? (
+            <div class="empty">{loadError}</div>
+          ) : (
+            <Spinner />
+          )
         ) : visible.length === 0 ? (
           <div class="empty">{pref.show === 'missing' ? 'Nichts fehlt – Set komplett! 🎉' : 'Keine Karten.'}</div>
         ) : (
