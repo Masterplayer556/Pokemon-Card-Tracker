@@ -39,6 +39,11 @@ function FactorList<K extends string>(props: {
   }
 
   const commit = (k: K, raw: string) => {
+    if (raw.trim() === '') {
+      // Leeres Feld (z. B. zum Neutippen geleert) ist keine Eingabe – nicht als 0 % speichern
+      setDraft(toDraft(props.values))
+      return
+    }
     const n = Number(raw.replace(',', '.'))
     if (!Number.isFinite(n) || n < 0 || n > 200) {
       toast('Bitte 0–200 % eingeben', 'error')
