@@ -71,6 +71,14 @@ export interface TcgCard extends TcgCardBrief {
   variants_detailed?: TcgVariantDetailed[]
   pricing?: TcgPricing | null
   updated?: string
+  hp?: number
+  types?: string[]
+  stage?: string
+  evolveFrom?: string
+  description?: string
+  regulationMark?: string
+  trainerType?: string
+  energyType?: string
 }
 
 export interface TcgSerie {

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'preact/hooks'
 import { IconFilter, IconSearch } from '../components/icons'
-import { CardImage, Chips, Field, Header, Sheet } from '../components/ui'
+import { CardImage, Chips, Field, Header, Illustration, Sheet, SkeletonGrid } from '../components/ui'
+import { isFoil } from '../lib/cardinfo'
 import { compareLocalId } from '../lib/cardnumber'
 import { direction, formatMoney, formatPctChange } from '../lib/format'
 import { priceTrend } from '../lib/pricing'
@@ -176,13 +177,24 @@ export function Collection() {
             aria-label="Sammlung durchsuchen"
           />
         </div>
-        <div class="row between" style={{ margin: '12px 0' }}>
+        <div class="chips scroll" style={{ margin: '12px -16px 4px' }} role="radiogroup" aria-label="Sortierung">
+          {(Object.keys(SORT_LABEL) as Sort[]).map((s) => (
+            <button
+              key={s}
+              role="radio"
+              aria-checked={f.sort === s}
+              class={`chip sm ${f.sort === s ? 'active' : ''}`}
+              onClick={() => update({ sort: s })}
+            >
+              {SORT_LABEL[s]}
+            </button>
+          ))}
+        </div>
+        <div class="row between" style={{ margin: '10px 0 12px' }}>
           <span class="small muted">
-            {totals.count} {totals.count === 1 ? 'Exemplar' : 'Exemplare'} · <b class="num" style={{ color: 'var(--text)' }}>{formatMoney(totals.value, cur)}</b>
+            {groups.length} {groups.length === 1 ? 'Karte' : 'Karten'} · {totals.count} {totals.count === 1 ? 'Exemplar' : 'Exemplare'}
           </span>
-          <button class="link small" onClick={() => setSheet(true)}>
-            Sortiert nach {SORT_LABEL[f.sort]}
-          </button>
+          <b class="num">{formatMoney(totals.value, cur)}</b>
         </div>
         {active.length ? (
           <div class="chips scroll" style={{ marginBottom: '12px' }}>
@@ -194,13 +206,16 @@ export function Collection() {
           </div>
         ) : null}
 
-        {groups.length === 0 ? (
+        {!data.value ? (
+          <SkeletonGrid />
+        ) : groups.length === 0 ? (
           <div class="empty">
+            <Illustration />
             {ev.length === 0 ? (
               <>
                 <h2>Noch keine Karten</h2>
                 <p>Füge deine ersten Karten hinzu.</p>
-                <a class="btn primary" href={paths.add('quick')}>
+                <a class="btn primary" style={{ marginTop: '16px' }} href={paths.add('quick')}>
                   Karten hinzufügen
                 </a>
               </>
@@ -303,11 +318,11 @@ function Tile(props: { g: Group; sold: boolean }) {
   const amount = props.sold ? g.sale : g.value
   return (
     <a class="tile" href={href} onClick={(e) => (e.preventDefault(), go(href))}>
-      <CardImage image={g.card?.image} name={name} number={g.card?.local_id}>
+      <CardImage image={g.card?.image} name={name} number={g.card?.local_id} foil={g.items.some((e) => isFoil(e.item.variant))}>
         {g.lang !== 'de' ? <span class="badge-tl">{LANG_SHORT[g.lang]}</span> : null}
         {g.items.length > 1 ? <span class="badge-tr red">×{g.items.length}</span> : null}
         {td !== 'flat' && !props.sold ? (
-          <span class="badge-bl" style={{ background: td === 'up' ? 'var(--gain)' : 'var(--loss)' }}>
+          <span class={`badge-bl ${td}`}>
             {formatPctChange(g.trend, 0)}
           </span>
         ) : null}

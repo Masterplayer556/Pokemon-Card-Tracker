@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from 'preact/hooks'
-import { IconChevron } from '../components/icons'
-import { Header, Spinner } from '../components/ui'
-import { formatMoney, formatPct } from '../lib/format'
+
+import { Header, Illustration, Ring, Spinner } from '../components/ui'
+import { formatMoney } from '../lib/format'
 import { fromEur } from '../lib/pricing'
 import { LANG_SHORT } from '../lib/types'
 import { go, paths } from '../state/router'
@@ -40,11 +40,13 @@ export function Sets() {
       <div class="page">
         {groups.length === 0 ? (
           <div class="empty">
+            <Illustration />
             <h2>Noch keine Sets</h2>
             <p>Sobald du Karten erfasst, siehst du hier deinen Fortschritt pro Set.</p>
           </div>
         ) : (
           <>
+            <SetsSummary groups={groups} />
             {!det ? <Spinner /> : null}
             <div class="list">
               {groups.map((g) => (
@@ -68,29 +70,23 @@ function SetLine(props: { g: SetGroup; cur: ReturnType<typeof currency.peek> }) 
   const pct = g.mainCount ? g.ownedMain / g.mainCount : 0
   const done = g.mainCount !== null && g.ownedMain >= g.mainCount
   return (
-    <a class="list-item" href={href} onClick={(e) => (e.preventDefault(), go(href))} style={{ alignItems: 'flex-start' }}>
-      {g.logo ? (
-        <img class="set-logo" src={`${g.logo}.webp`} alt="" loading="lazy" />
-      ) : (
-        <div class="set-logo" />
-      )}
+    <a class="list-item" href={href} onClick={(e) => (e.preventDefault(), go(href))}>
+      <Ring value={pct} done={done} label={`${g.ownedMain} von ${g.mainCount ?? '?'} Karten`} />
       <div class="grow">
         <div class="title ellipsis">
-          {g.set?.name ?? g.setId}{' '}
+          {g.symbol ? <img class="set-symbol" src={`${g.symbol}.webp`} alt="" loading="lazy" /> : null} {g.set?.name ?? g.setId}
+        </div>
+        <div class="sub num" style={{ margin: '2px 0 6px' }}>
+          <b style={{ color: 'var(--text)' }}>
+            {g.ownedMain}/{g.mainCount ?? '?'}
+          </b>
+          {g.ownedExtra ? ` · +${g.ownedExtra} Secret` : ''}
+          {g.set?.release_date ? ` · ${g.set.release_date.slice(0, 4)}` : ''}{' '}
           {g.langs.map((l) => (
-            <span key={l} class="pill" style={{ marginLeft: '2px' }}>
+            <span key={l} class="pill" style={{ marginLeft: '3px' }}>
               {LANG_SHORT[l]}
             </span>
           ))}
-        </div>
-        <div class="row between small" style={{ margin: '4px 0' }}>
-          <span class="num">
-            <b>
-              {g.ownedMain}/{g.mainCount ?? '?'}
-            </b>{' '}
-            · {formatPct(pct, 0)}
-            {g.ownedExtra ? ` · +${g.ownedExtra} Secret` : ''}
-          </span>
         </div>
         <div class={`progress ${done ? 'done' : ''}`}>
           <div style={{ width: `${Math.min(100, pct * 100)}%` }} />
@@ -105,7 +101,28 @@ function SetLine(props: { g: SetGroup; cur: ReturnType<typeof currency.peek> }) 
           </div>
         ) : null}
       </div>
-      <IconChevron width={18} height={18} style={{ color: 'var(--faint)', flex: 'none', alignSelf: 'center' }} />
+      {g.logo ? <img class="set-logo" src={`${g.logo}.webp`} alt="" loading="lazy" /> : null}
     </a>
+  )
+}
+
+function SetsSummary(props: { groups: SetGroup[] }) {
+  const complete = props.groups.filter((g) => g.mainCount !== null && g.ownedMain >= g.mainCount).length
+  const unique = props.groups.reduce((s, g) => s + g.owned.size, 0)
+  return (
+    <div class="stat-grid" style={{ marginBottom: '14px' }}>
+      <div class="stat">
+        <div class="label">Sets</div>
+        <div class="value num">{props.groups.length}</div>
+      </div>
+      <div class="stat">
+        <div class="label">Komplett</div>
+        <div class="value num">{complete}</div>
+      </div>
+      <div class="stat">
+        <div class="label">Verschiedene Karten</div>
+        <div class="value num">{unique}</div>
+      </div>
+    </div>
   )
 }

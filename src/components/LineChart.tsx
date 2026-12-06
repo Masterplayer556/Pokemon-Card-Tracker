@@ -9,8 +9,6 @@ export interface Point {
   y: number
 }
 
-const SERIES = '#257de0'
-const GRID = '#ececf0'
 
 function niceStep(range: number, count: number): number {
   const raw = range / Math.max(1, count)
@@ -129,7 +127,7 @@ export function LineChart(props: {
           <g class="axis">
             {geo.t.map((v) => (
               <g key={v}>
-                <line x1={geo.padL} x2={width - geo.padR} y1={geo.sy(v)} y2={geo.sy(v)} stroke={GRID} stroke-width="1" />
+                <line class="gridline" x1={geo.padL} x2={width - geo.padR} y1={geo.sy(v)} y2={geo.sy(v)} stroke-width="1" />
                 <text x={geo.padL - 6} y={geo.sy(v) + 4} text-anchor="end" class="num">
                   {formatCompact(v)}
                 </text>
@@ -146,14 +144,14 @@ export function LineChart(props: {
               </text>
             ))}
           </g>
-          {geo.area ? <path d={geo.area} fill={SERIES} fill-opacity="0.1" /> : null}
+          {geo.area ? <path class="area" d={geo.area} /> : null}
           {pts.length > 1 ? (
-            <path d={geo.line} fill="none" stroke={SERIES} stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+            <path class="line" d={geo.line} stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
           ) : null}
           {active !== null ? (
-            <line x1={cx} x2={cx} y1={geo.padT} y2={geo.base} stroke="#8a8a92" stroke-width="1" />
+            <line class="crosshair" x1={cx} x2={cx} y1={geo.padT} y2={geo.base} stroke-width="1" />
           ) : null}
-          <circle cx={cx} cy={cy} r="4" fill={SERIES} stroke="#fff" stroke-width="2" />
+          <circle class="dot" cx={cx} cy={cy} r="4" stroke-width="2" />
         </svg>
       </div>
       <details class="small muted" style={{ marginTop: '6px' }}>

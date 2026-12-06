@@ -4,13 +4,27 @@ import type { ComponentChildren } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { cardImage } from '../lib/tcgdex'
 import { direction, formatGain, formatMoney, formatPctChange } from '../lib/format'
-import type { Currency } from '../lib/types'
+import { conditionLevel, rarityInfo, typeColor } from '../lib/cardinfo'
+import type { Condition, Currency } from '../lib/types'
+import { CONDITION_LABEL } from '../lib/types'
 import { back } from '../state/router'
 import { auth, syncState } from '../state/store'
 import { dismissToast, toasts } from '../state/ui'
 import { IconBack, IconClose } from './icons'
 
 // ---------- Kopfzeile ----------
+
+/** Pokédex-Linse mit drei LEDs; die Linse pulsiert beim Synchronisieren. */
+export function Dex(props: { busy?: boolean }) {
+  return (
+    <span class="dex" aria-hidden="true">
+      <span class={`dex-lens ${props.busy ? 'busy' : ''}`} />
+      <span class="dex-led r" />
+      <span class="dex-led y" />
+      <span class="dex-led g" />
+    </span>
+  )
+}
 
 export function Header(props: { title: string; backTo?: string; right?: ComponentChildren; sub?: ComponentChildren }) {
   const syncing = syncState.value.state === 'syncing'
@@ -21,9 +35,11 @@ export function Header(props: { title: string; backTo?: string; right?: Componen
           <button class="icon-btn" aria-label="Zurück" onClick={() => back(props.backTo!)}>
             <IconBack />
           </button>
-        ) : null}
+        ) : (
+          <Dex busy={syncing} />
+        )}
         <h1>{props.title}</h1>
-        {syncing ? <span class="sync-dot" title="Synchronisiere…" aria-label="Synchronisiere" /> : null}
+        {syncing ? <span class="visually-hidden" role="status">Synchronisiere…</span> : null}
         {props.right}
       </div>
       {props.sub ? <div class="header-sub">{props.sub}</div> : null}
@@ -47,16 +63,27 @@ export function CardImage(props: {
   number?: string
   quality?: 'low' | 'high'
   eager?: boolean
+  /** Holo-/Reverse-Glanz über dem Bild */
+  foil?: boolean
   children?: ComponentChildren
 }) {
   const src = cardImage(props.image, props.quality ?? 'low')
   // 0 = mit CORS (damit der Service Worker das Bild offline speichern kann),
   // 1 = ohne CORS (Notlösung, falls der CDN-Header fehlt), 2 = kein Bild
   const [attempt, setAttempt] = useState(0)
-  useEffect(() => setAttempt(0), [src])
+  const [loaded, setLoaded] = useState(false)
+  const prevSrc = useRef(src)
+  useEffect(() => {
+    // nur bei echtem Bildwechsel zurücksetzen (sonst überschreibt das ein schon geladenes Bild aus dem Cache)
+    if (prevSrc.current === src) return
+    prevSrc.current = src
+    setAttempt(0)
+    setLoaded(false)
+  }, [src])
+  const showImg = !!src && attempt < 2
   return (
-    <div class="card-img">
-      {src && attempt < 2 ? (
+    <div class={`card-img ${loaded || !showImg ? 'ready' : ''}`}>
+      {showImg ? (
         <img
           key={attempt}
           src={src}
@@ -66,6 +93,11 @@ export function CardImage(props: {
           crossOrigin={attempt === 0 ? 'anonymous' : undefined}
           width={245}
           height={337}
+          ref={(el) => {
+            // Bild kam schon fertig aus dem Cache → load-Event evtl. bereits vorbei
+            if (el && el.complete && el.naturalWidth > 0 && !loaded) setLoaded(true)
+          }}
+          onLoad={() => setLoaded(true)}
           onError={() => setAttempt((a) => a + 1)}
         />
       ) : (
@@ -75,6 +107,7 @@ export function CardImage(props: {
           <span>kein Bild</span>
         </div>
       )}
+      {props.foil && loaded ? <span class="foil" /> : null}
       {props.children}
     </div>
   )
@@ -196,7 +229,10 @@ export function Toasts() {
     <div class="toasts" aria-live="polite">
       {toasts.value.map((t) => (
         <div key={t.id} class={`toast ${t.kind}`} onClick={() => !t.action && dismissToast(t.id)}>
-          <span>{t.text}</span>
+          <span class="toast-icon" aria-hidden="true">
+            {t.kind === 'error' ? '!' : t.kind === 'info' ? 'i' : '✓'}
+          </span>
+          <span>{t.text.replace(/^✓\s*/, '')}</span>
           {t.action ? (
             <button
               onClick={() => {
@@ -243,4 +279,87 @@ export function Stepper(props: { value: number; min?: number; max?: number; onCh
   )
 }
 
+// ---------- Karten-Details ----------
 
+/** Seltenheit mit Symbol (● häufig, ◆ ungewöhnlich, ★ selten, ★★ ultra, ★★★ secret, P Promo). */
+export function Rarity(props: { rarity: string | null | undefined; short?: boolean }) {
+  if (!props.rarity) return null
+  const info = rarityInfo(props.rarity)
+  return (
+    <span class="rarity" title={props.rarity}>
+      {info ? <span class="sym">{info.symbol}</span> : null}
+      {props.short ? null : <span>{props.rarity}</span>}
+    </span>
+  )
+}
+
+/** Zustand mit kleiner Balkenanzeige (4 Balken = Mint/Near Mint). */
+export function Cond(props: { c: Condition }) {
+  const level = conditionLevel(props.c)
+  return (
+    <span class="cond" title={CONDITION_LABEL[props.c]}>
+      {props.c}
+      <span class="cond-meter" aria-hidden="true">
+        {[1, 2, 3, 4].map((i) => (
+          <i key={i} class={i <= level ? 'on' : ''} />
+        ))}
+      </span>
+    </span>
+  )
+}
+
+export function TypeChip(props: { type: string }) {
+  return (
+    <span class="type-chip" style={{ '--type': typeColor(props.type) ?? undefined } as Record<string, string | undefined>}>
+      <span class="type-dot" />
+      {props.type}
+    </span>
+  )
+}
+
+/** Fortschrittsring (z. B. Set-Fortschritt). */
+export function Ring(props: { value: number; done?: boolean; label?: string }) {
+  const r = 20
+  const c = 2 * Math.PI * r
+  const v = Math.max(0, Math.min(1, props.value))
+  return (
+    <div class={`ring ${props.done ? 'done' : ''}`} role="img" aria-label={props.label ?? `${Math.round(v * 100)} %`}>
+      <svg viewBox="0 0 48 48">
+        <circle class="track" cx="24" cy="24" r={r} fill="none" stroke-width="5" />
+        <circle class="bar" cx="24" cy="24" r={r} fill="none" stroke-width="5" stroke-linecap="round" stroke-dasharray={c} stroke-dashoffset={c * (1 - v)} />
+      </svg>
+      <span>{props.done ? '✓' : `${Math.round(v * 100)}%`}</span>
+    </div>
+  )
+}
+
+/** Platzhalter-Raster beim Laden. */
+export function SkeletonGrid(props: { count?: number }) {
+  return (
+    <div class="grid" aria-hidden="true">
+      {Array.from({ length: props.count ?? 9 }, (_, i) => (
+        <div key={i}>
+          <div class="card-img" />
+          <div class="skeleton" style={{ height: '12px', marginTop: '8px', width: '80%' }} />
+          <div class="skeleton" style={{ height: '12px', marginTop: '6px', width: '50%' }} />
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/** Illustration für leere Zustände: Kartenstapel mit Pokédex-Linse. */
+export function Illustration() {
+  return (
+    <svg class="illus" viewBox="0 0 160 120" aria-hidden="true">
+      <rect x="38" y="22" width="56" height="78" rx="7" transform="rotate(-14 66 61)" fill="var(--surface-2)" stroke="currentColor" stroke-width="2" />
+      <rect x="66" y="18" width="56" height="78" rx="7" transform="rotate(10 94 57)" fill="var(--surface)" stroke="currentColor" stroke-width="2" />
+      <rect x="52" y="16" width="56" height="80" rx="7" fill="var(--bg-elevated)" stroke="currentColor" stroke-width="2.5" />
+      <circle cx="80" cy="44" r="13" fill="var(--red-soft)" stroke="var(--red)" stroke-width="3" />
+      <circle cx="76" cy="40" r="3.5" fill="var(--bg-elevated)" />
+      <path d="M64 70h32M64 79h20" stroke="currentColor" stroke-width="3" stroke-linecap="round" />
+      <circle cx="122" cy="96" r="4" fill="var(--red)" opacity="0.5" />
+      <circle cx="34" cy="30" r="3" fill="var(--series)" opacity="0.5" />
+    </svg>
+  )
+}

@@ -3,7 +3,9 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { AddForm } from '../components/AddForm'
 import { IconCamera, IconChevron, IconRefresh } from '../components/icons'
 import { LineChart, type Point } from '../components/LineChart'
-import { CardImage, Chips, Field, Gain, Header, Money, PctBadge, Sheet, Spinner } from '../components/ui'
+import { CardImage, Chips, Cond, Field, Gain, Header, Money, PctBadge, Rarity, Sheet, Spinner, TypeChip } from '../components/ui'
+import { isFoil, typeColor } from '../lib/cardinfo'
+import { tcgdex, type TcgCard } from '../lib/tcgdex'
 import { resolveById, toPriceRows, type ResolvedCard } from '../lib/catalog'
 import { formatDate, formatDateTime, formatMoney, parseAmount, todayISO } from '../lib/format'
 import { fxForDay } from '../lib/fx'
@@ -45,6 +47,56 @@ import {
 } from '../state/store'
 import { toast } from '../state/ui'
 
+/** Zusatzinfos (Typ, KP, Illustrator, Flavortext) direkt von TCGdex – offline aus dem Cache, sonst ausgeblendet. */
+function useCardExtra(lang: Lang, cardId: string): TcgCard | null {
+  const [extra, setExtra] = useState<TcgCard | null>(null)
+  useEffect(() => {
+    let cancelled = false
+    setExtra(null)
+    tcgdex
+      .card(lang, cardId)
+      .then((c) => !cancelled && setExtra(c))
+      .catch(() => undefined)
+    return () => {
+      cancelled = true
+    }
+  }, [lang, cardId])
+  return extra
+}
+
+/** Grosses Kartenbild: neigt sich beim Berühren, mit Lichtreflex und Holo-Glanz. */
+function TiltCard(props: { image: string | null; name: string; number: string; foil: boolean }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const reduced = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
+  const move = (e: PointerEvent) => {
+    const el = ref.current
+    if (!el || reduced) return
+    const r = el.getBoundingClientRect()
+    const x = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width))
+    const y = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height))
+    el.style.setProperty('--ry', `${(x - 0.5) * 16}deg`)
+    el.style.setProperty('--rx', `${(0.5 - y) * 16}deg`)
+    el.style.setProperty('--gx', `${x * 100}%`)
+    el.style.setProperty('--gy', `${y * 100}%`)
+    el.style.setProperty('--foil-x', `${x * 100}%`)
+    el.style.setProperty('--foil-y', `${y * 100}%`)
+    el.classList.add('active')
+  }
+  const reset = () => {
+    const el = ref.current
+    if (!el) return
+    el.classList.remove('active')
+    for (const p of ['--rx', '--ry']) el.style.setProperty(p, '0deg')
+  }
+  return (
+    <div class="tilt" ref={ref} onPointerMove={move} onPointerDown={move} onPointerUp={reset} onPointerLeave={reset} onPointerCancel={reset}>
+      <CardImage image={props.image} name={props.name} number={props.number} quality="high" eager foil={props.foil}>
+        <span class="glare" />
+      </CardImage>
+    </div>
+  )
+}
+
 export function CardDetail(props: { lang: Lang; cardId: string }) {
   const { lang, cardId } = props
   const cur = currency.value
@@ -57,6 +109,7 @@ export function CardDetail(props: { lang: Lang; cardId: string }) {
   const [editItem, setEditItem] = useState<ItemRow | null>(null)
   const [adding, setAdding] = useState(false)
   const [manualOpen, setManualOpen] = useState(false)
+  const extra = useCardExtra(lang, cardId)
 
   // Karte nicht in der Sammlung → live von TCGdex laden
   useEffect(() => {
@@ -167,19 +220,29 @@ export function CardDetail(props: { lang: Lang; cardId: string }) {
     <>
       <Header title={info.name} backTo={paths.collection()} />
       <div class="page">
-        <section class="detail-hero">
-          <CardImage image={info.image} name={info.name} number={info.localId} quality="high" eager />
+        <section class="detail-hero" style={{ '--glow': typeColor(extra?.types?.[0]) ?? 'transparent' } as Record<string, string>}>
+          <TiltCard image={info.image} name={info.name} number={info.localId} foil={isFoil(activeVariant)} />
           <div>
             <h2 class="detail-title">{info.name}</h2>
             <div class="detail-meta">
-              {setName} · {info.localId}
+              {set?.symbol ? <img class="set-symbol" src={`${set.symbol}.webp`} alt="" /> : null} {setName} · {info.localId}
               {official ? `/${official}` : ''}
-              {info.rarity ? ` · ${info.rarity}` : ''}
             </div>
-            <div class="detail-meta">
-              {LANG_LABEL[lang]}
-              {info.imageLang && info.imageLang !== lang ? ` · Bild: ${LANG_SHORT[info.imageLang as Lang]}-Version` : ''}
+            <div class="detail-chips">
+              {extra?.types?.map((t) => <TypeChip key={t} type={t} />)}
+              {extra?.hp ? <span class="pill">{extra.hp} KP</span> : null}
+              {info.rarity ? (
+                <span class="pill">
+                  <Rarity rarity={info.rarity} />
+                </span>
+              ) : null}
+              <span class="pill">{LANG_LABEL[lang]}</span>
             </div>
+            {info.imageLang && info.imageLang !== lang ? (
+              <div class="detail-meta small" style={{ marginTop: '6px' }}>
+                Bild: {LANG_SHORT[info.imageLang as Lang]}-Version
+              </div>
+            ) : null}
           </div>
         </section>
 
@@ -280,6 +343,8 @@ export function CardDetail(props: { lang: Lang; cardId: string }) {
         </section>
 
         <PsaSection cardId={cardId} lang={lang} rawEur={raw ? raw.eur * langFactor : null} />
+
+        {extra ? <CardInfo card={extra} /> : null}
       </div>
 
       <Sheet open={adding} title={`${info.name} hinzufügen`} onClose={() => setAdding(false)}>
@@ -423,7 +488,7 @@ function ItemLine(props: { item: ItemRow; r: ItemResult; cur: Currency; onClick:
       {thumb ? <img class="photo-thumb" src={thumb} alt="Eigenes Foto" loading="lazy" /> : null}
       <div class="grow">
         <div class="title">
-          {variantLabel(item.variant)} · {item.condition}
+          {variantLabel(item.variant)} · <Cond c={item.condition} />
           {r.sold ? (
             <>
               {' '}
@@ -767,6 +832,41 @@ function PsaSection(props: { cardId: string; lang: Lang; rawEur: number | null }
       <div class="small muted" style={{ marginTop: '6px' }}>
         Geschätzte Verkaufspreise aus eBay-Verkäufen ({psa.source}).
         {props.lang === 'de' ? ' Für DE-Karten wird der Wert der englischen Version gezeigt.' : ''}
+      </div>
+    </section>
+  )
+}
+
+function CardInfo(props: { card: TcgCard }) {
+  const c = props.card
+  const rows: [string, string | null | undefined][] = [
+    ['Kategorie', c.category],
+    ['Stufe', c.stage],
+    ['Entwickelt sich aus', c.evolveFrom],
+    ['Trainer-Art', c.trainerType],
+    ['Energie-Art', c.energyType],
+    ['Regulierungszeichen', c.regulationMark],
+    ['Illustration', c.illustrator],
+  ]
+  const shown = rows.filter(([, v]) => v)
+  if (!shown.length && !c.description) return null
+  return (
+    <section class="section">
+      <h2 class="section-title">Karteninfo</h2>
+      <div class="stack">
+        {c.description ? <p class="flavor">«{c.description}»</p> : null}
+        {shown.length ? (
+          <div class="box">
+            <dl class="kv" style={{ margin: 0 }}>
+              {shown.map(([k, v]) => (
+                <Fragment key={k}>
+                  <dt>{k}</dt>
+                  <dd>{v}</dd>
+                </Fragment>
+              ))}
+            </dl>
+          </div>
+        ) : null}
       </div>
     </section>
   )

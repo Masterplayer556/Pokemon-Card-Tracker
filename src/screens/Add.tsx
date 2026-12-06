@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { AddForm } from '../components/AddForm'
 import { IconChevron, IconSearch } from '../components/icons'
-import { CardImage, Chips, Header, Segmented, Sheet, Spinner } from '../components/ui'
+import { CardImage, Chips, Header, Illustration, Rarity, Segmented, Sheet, Spinner } from '../components/ui'
 import { normalizeLocalId, sameLocalId } from '../lib/cardnumber'
 import { getSetIndex, resolveById, searchCards, type ResolvedCard, type SearchHit, type SetInfo } from '../lib/catalog'
 import { tcgdex, type TcgCardBrief } from '../lib/tcgdex'
@@ -141,7 +141,13 @@ function SearchAdd(props: { lang: Lang; prefs: AddPrefs; update: (p: Partial<Add
       </form>
       {loading ? <Spinner /> : null}
       {error ? <div class="form-error">{error}</div> : null}
-      {hits && !loading && hits.length === 0 ? <div class="empty">Keine Karte gefunden. Sprache richtig gewählt?</div> : null}
+      {hits && !loading && hits.length === 0 ? (
+        <div class="empty">
+          <Illustration />
+          <h2>Keine Karte gefunden</h2>
+          <p>Stimmt die Sprache? Deutsche Namen findest du unter DE, englische unter EN.</p>
+        </div>
+      ) : null}
       {hits && hits.length > 0 ? (
         <>
           <div class="small muted">
@@ -158,7 +164,11 @@ function SearchAdd(props: { lang: Lang; prefs: AddPrefs; update: (p: Partial<Add
                   {h.setName} · {h.localId}
                   {h.official ? `/${h.official}` : ''}
                 </div>
-                {rarity[h.id] ? <div class="tile-sub">{rarity[h.id]}</div> : null}
+                {rarity[h.id] ? (
+                  <div class="tile-sub">
+                    <Rarity rarity={rarity[h.id]} />
+                  </div>
+                ) : null}
               </button>
             ))}
           </div>
@@ -239,7 +249,11 @@ function CardHead(props: { rc: ResolvedCard; big?: boolean }) {
           {rc.setName} · {rc.localId}
           {rc.setOfficial ? `/${rc.setOfficial}` : ''}
         </div>
-        {rc.rarity ? <div class="small muted">{rc.rarity}</div> : null}
+        {rc.rarity ? (
+          <div class="small">
+            <Rarity rarity={rc.rarity} />
+          </div>
+        ) : null}
         <div class="small" style={{ marginTop: '6px' }}>
           <span class="pill">{LANG_SHORT[rc.lang]}</span>{' '}
           {owned ? <span class="pill red">Du hast {owned}×</span> : <span class="pill">Neu</span>}
