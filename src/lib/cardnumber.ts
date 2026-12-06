@@ -18,8 +18,10 @@ export function parseQuery(input: string): ParsedQuery {
     const m: RegExpExecArray | null = !number && /\d/.test(t) ? NUMBER_TOKEN.exec(t) : null
     if (m) {
       number = m[1]
-      if (m[2]) {
-        const n = Number(m[2].replace(/^[A-Za-z]+/, ''))
+      // "RC1/RC32", "TG01/TG30": Die Zahl hinter dem Präfix ist die Grösse einer Unter-Serie,
+      // nicht des Sets – nicht als Set-Grösse filtern, sonst gibt es keine Treffer.
+      if (m[2] && /^\d+$/.test(m[2])) {
+        const n = Number(m[2])
         total = Number.isFinite(n) && n > 0 ? n : null
       }
     } else {

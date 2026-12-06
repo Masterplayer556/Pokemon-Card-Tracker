@@ -17,6 +17,9 @@ describe('Kartennummern', () => {
     expect(parseQuery('Glurak 4/102')).toEqual({ name: 'Glurak', number: '4', total: 102 })
     expect(parseQuery('TG01')).toEqual({ name: null, number: 'TG01', total: null })
     expect(parseQuery('Glurak-ex 199/165')).toEqual({ name: 'Glurak-ex', number: '199', total: 165 })
+    // Unter-Serien (Radiant Collection, Trainer Gallery): keine Set-Grösse
+    expect(parseQuery('RC1/RC32')).toEqual({ name: null, number: 'RC1', total: null })
+    expect(parseQuery('TG01/TG30')).toEqual({ name: null, number: 'TG01', total: null })
   })
 
   it('vergleicht Nummern ohne führende Nullen', () => {
