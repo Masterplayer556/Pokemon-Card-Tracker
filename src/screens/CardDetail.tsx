@@ -36,6 +36,7 @@ import {
   photoUrl,
   pricesFor,
   refreshCardPrices,
+  requireOnline,
   sellItem,
   setInfo,
   setItemPhoto,
@@ -195,6 +196,7 @@ export function CardDetail(props: { lang: Lang; cardId: string }) {
   }, [live, cardRow, priceRows, setName])
 
   const refresh = async () => {
+    if (!requireOnline()) return // meldet "Offline" selbst – nicht zusätzlich "Keine Preise gefunden"
     setRefreshing(true)
     try {
       const rc = await refreshCardPrices(cardId, lang)
@@ -479,10 +481,11 @@ function PriceHistory(props: { cardId: string; lang: Lang; variant: string; sour
 function ItemLine(props: { item: ItemRow; r: ItemResult; cur: Currency; onClick: () => void }) {
   const { item, r, cur } = props
   const [thumb, setThumb] = useState<string | null>(null)
+  // updated_at: Ein ersetztes Foto hat denselben Pfad ({user}/{item}.webp) – neu laden
   useEffect(() => {
     if (item.photo_path) void photoUrl(item.photo_path).then(setThumb)
     else setThumb(null)
-  }, [item.photo_path])
+  }, [item.photo_path, item.updated_at])
   return (
     <button class="list-item" onClick={props.onClick}>
       {thumb ? <img class="photo-thumb" src={thumb} alt="Eigenes Foto" loading="lazy" /> : null}
@@ -545,7 +548,7 @@ function ItemSheet(props: { item: ItemRow | null; variants: { key: string; label
   useEffect(() => {
     setPhoto(null)
     if (live?.photo_path) void photoUrl(live.photo_path).then(setPhoto)
-  }, [live?.photo_path])
+  }, [live?.photo_path, live?.updated_at])
 
   if (!live) return null
 
@@ -588,7 +591,7 @@ function ItemSheet(props: { item: ItemRow | null; variants: { key: string; label
   return (
     <Sheet open={!!item} title="Exemplar bearbeiten" onClose={props.onClose}>
       <div class="stack">
-        <Field label="Variante">
+        <Field label="Variante" group>
           <Chips
             value={live.variant}
             onChange={(v) => void updateItem(live.id, { variant: v })}
@@ -598,7 +601,7 @@ function ItemSheet(props: { item: ItemRow | null; variants: { key: string; label
             }))}
           />
         </Field>
-        <Field label="Zustand">
+        <Field label="Zustand" group>
           <Chips
             value={live.condition}
             onChange={(c: Condition) => void updateItem(live.id, { condition: c })}
@@ -627,7 +630,7 @@ function ItemSheet(props: { item: ItemRow | null; variants: { key: string; label
           Kauf & Notiz speichern
         </button>
 
-        <Field label="Eigenes Foto">
+        <Field label="Eigenes Foto" group>
           {photo ? <img class="photo-full" src={photo} alt="Eigenes Foto" /> : null}
           <div class="row" style={{ marginTop: '8px' }}>
             <input ref={fileRef} type="file" accept="image/*" capture="environment" class="visually-hidden" onChange={onPhoto} />

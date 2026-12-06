@@ -17,6 +17,7 @@ import {
   setName,
   settings,
   signOut,
+  syncState,
 } from '../state/store'
 import { setThemePref, themePref, type ThemePref } from '../state/theme'
 import { toast } from '../state/ui'
@@ -27,7 +28,7 @@ function FactorList<K extends string>(props: {
   labels: Record<K, string>
   values: Record<K, number>
   defaults: Record<K, number>
-  onSave: (v: Record<K, number>) => void
+  onSave: (v: Record<K, number>) => Promise<boolean>
 }) {
   const [draft, setDraft] = useState<Record<K, string>>(() => toDraft(props.values))
   useEffect(() => setDraft(toDraft(props.values)), [JSON.stringify(props.values)])
@@ -39,6 +40,11 @@ function FactorList<K extends string>(props: {
   }
 
   const commit = (k: K, raw: string) => {
+    if (raw.trim() === '') {
+      // Leeres Feld (z. B. zum Neutippen geleert) ist keine Eingabe – nicht als 0 % speichern
+      setDraft(toDraft(props.values))
+      return
+    }
     const n = Number(raw.replace(',', '.'))
     if (!Number.isFinite(n) || n < 0 || n > 200) {
       toast('Bitte 0–200 % eingeben', 'error')
@@ -46,7 +52,8 @@ function FactorList<K extends string>(props: {
       return
     }
     const next = { ...props.values, [k]: Math.round(n) / 100 }
-    if (next[k] !== props.values[k]) props.onSave(next)
+    // Nicht gespeichert (z. B. offline): wieder den gespeicherten Wert zeigen
+    if (next[k] !== props.values[k]) void props.onSave(next).then((ok) => ok || setDraft(toDraft(props.values)))
   }
 
   return (
@@ -75,6 +82,17 @@ function FactorList<K extends string>(props: {
       </button>
     </div>
   )
+}
+
+/** Nach einem Sync ehrlich melden, ob er geklappt hat (refresh() selbst wirft nie). */
+async function syncWithFeedback(run: () => Promise<void>, okText: string): Promise<void> {
+  await run()
+  // Ein verworfener Sync (lokale Änderung während des Ladens) startet sofort neu – abwarten
+  for (let i = 0; i < 3 && syncState.value.state === 'syncing'; i++) await refresh()
+  const s = syncState.value
+  if (auth.value.offline || s.state === 'offline') toast('Offline – nicht synchronisiert.', 'error')
+  else if (s.state === 'error') toast(`Synchronisieren fehlgeschlagen${s.message ? `: ${s.message}` : ''}`, 'error')
+  else toast(okText)
 }
 
 export function Settings() {
@@ -165,7 +183,7 @@ export function Settings() {
             labels={Object.fromEntries(CONDITIONS.map((c) => [c, `${c} – ${CONDITION_LABEL[c]}`])) as Record<Condition, string>}
             values={s.condition_factors}
             defaults={DEFAULT_CONDITION_FACTORS}
-            onSave={(v) => void saveSettings({ condition_factors: v })}
+            onSave={(v) => saveSettings({ condition_factors: v })}
           />
         </section>
 
@@ -178,7 +196,7 @@ export function Settings() {
             labels={LANG_LABEL}
             values={s.lang_factors}
             defaults={DEFAULT_LANG_FACTORS}
-            onSave={(v) => void saveSettings({ lang_factors: v })}
+            onSave={(v) => saveSettings({ lang_factors: v })}
           />
           <div class="small muted" style={{ marginTop: '8px' }}>
             Cardmarket trennt Preise nicht nach Sprache. Mit z. B. DE = 80 % werden deutsche Karten tiefer bewertet.
@@ -206,13 +224,13 @@ export function Settings() {
                 </div>
               </div>
             </div>
-            <button class="list-item" onClick={() => void refresh().then(() => toast('Synchronisiert'))}>
+            <button class="list-item" onClick={() => void syncWithFeedback(refresh, 'Synchronisiert')}>
               <div class="grow title">Jetzt synchronisieren</div>
             </button>
             <button
               class="list-item"
               onClick={() => {
-                if (confirm('Lokalen Cache (Bilder, Offline-Daten) leeren und neu laden?')) void clearLocalCache().then(() => toast('Cache geleert'))
+                if (confirm('Lokalen Cache (Bilder, Offline-Daten) leeren und neu laden?')) void syncWithFeedback(clearLocalCache, 'Cache geleert')
               }}
             >
               <div class="grow title">Lokalen Cache leeren</div>

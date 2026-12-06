@@ -17,7 +17,12 @@ export type Tab = 'overview' | 'collection' | 'sets' | 'add' | 'settings'
 
 export function parseHash(hash: string): Route {
   const path = hash.replace(/^#/, '')
-  const parts = path.split('/').filter(Boolean).map(decodeURIComponent)
+  let parts: string[]
+  try {
+    parts = path.split('/').filter(Boolean).map(decodeURIComponent)
+  } catch {
+    return { name: 'overview' } // kaputtes %-Encoding (z. B. abgeschnittener Link) → Übersicht statt weisser Seite
+  }
   switch (parts[0]) {
     case 'sammlung':
       return { name: 'collection' }
@@ -72,10 +77,28 @@ export const route = signal<Route>(parseHash(isAppHash(location.hash) ? location
 
 const scrollPositions = new Map<string, number>()
 let currentKey = location.hash
-let depth = 0
+
+// Tiefe in der App-Historie, gespeichert im history.state des jeweiligen Eintrags. So bleibt
+// sie auch nach Wisch-Zurück, Vorwärts oder Neuladen richtig (ein globaler Zähler lief dabei
+// aus dem Takt, und der Zurück-Pfeil konnte die App verlassen).
+const stateDepth = (): number | undefined => {
+  const d = (history.state as { ctDepth?: unknown } | null)?.ctDepth
+  return typeof d === 'number' ? d : undefined
+}
+const writeDepth = (d: number) => history.replaceState({ ...((history.state as object | null) ?? {}), ctDepth: d }, '')
+let depth = stateDepth() ?? 0
+if (stateDepth() === undefined) writeDepth(depth)
+let replacing = false
 
 window.addEventListener('hashchange', () => {
   if (!isAppHash(location.hash)) return
+  const known = stateDepth()
+  if (known !== undefined) depth = known // zurück/vorwärts zu einem bekannten Eintrag
+  else {
+    if (!replacing) depth++ // neuer Eintrag (go() oder Link)
+    writeDepth(depth)
+  }
+  replacing = false
   scrollPositions.set(currentKey, window.scrollY)
   currentKey = location.hash
   route.value = parseHash(location.hash)
@@ -86,17 +109,19 @@ window.addEventListener('hashchange', () => {
 
 export function go(path: string): void {
   if (location.hash === path) return
-  depth++
   scrollPositions.delete(path)
   location.hash = path
 }
 
+/** Aktuellen Eintrag ersetzen (keine neue Tiefe). */
+export function replace(path: string): void {
+  if (location.hash === path) return
+  replacing = true
+  location.replace(path)
+}
+
 /** Zurück in der App-Historie, sonst zur Ersatzseite. */
 export function back(fallback: string): void {
-  if (depth > 0) {
-    depth--
-    history.back()
-  } else {
-    location.replace(fallback)
-  }
+  if (depth > 0) history.back()
+  else replace(fallback)
 }

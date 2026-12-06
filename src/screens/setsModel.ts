@@ -1,7 +1,7 @@
 // Set-Fortschritt berechnen (gemeinsam für Sets-Liste und Set-Detail).
 // DE und EN eines Sets zählen zusammen (gleiche Set-ID bei TCGdex), JP/CN sind eigene Sets.
 
-import { isMainSetNumber } from '../lib/cardnumber'
+import { isMainSetNumber, mainNumberPrefix } from '../lib/cardnumber'
 import { cheapestEur } from '../lib/pricing'
 import type { Fx, ItemRow, Lang, Market, PriceRow, SetCard, SetRow } from '../lib/types'
 import { marketOf } from '../lib/types'
@@ -19,6 +19,8 @@ export interface SetGroup {
   total: number | null
   /** Karten-ID → Anzahl Exemplare im Besitz */
   owned: Map<string, number>
+  /** Karten-ID → Sprache, in der ich die Karte besitze (Anzeigesprache bevorzugt) */
+  ownedLang: Map<string, Lang>
   cards: SetCard[] | null
   mainCount: number | null
   ownedMain: number
@@ -39,17 +41,24 @@ export function buildSetGroups(p: {
   fx: Fx
   langFactors: Record<Lang, number>
 }): SetGroup[] {
-  const groups = new Map<string, { setId: string; market: Market; langs: Set<Lang>; owned: Map<string, number> }>()
+  const groups = new Map<
+    string,
+    { setId: string; market: Market; langs: Set<Lang>; owned: Map<string, number>; ownedLangs: Map<string, Set<Lang>> }
+  >()
   for (const it of p.items) {
     const market = marketOf(it.lang)
     const key = `${it.set_id}|${market}`
     let g = groups.get(key)
     if (!g) {
-      g = { setId: it.set_id, market, langs: new Set(), owned: new Map() }
+      g = { setId: it.set_id, market, langs: new Set(), owned: new Map(), ownedLangs: new Map() }
       groups.set(key, g)
     }
     g.langs.add(it.lang)
-    if (!it.sale_date) g.owned.set(it.card_id, (g.owned.get(it.card_id) ?? 0) + 1)
+    if (!it.sale_date) {
+      g.owned.set(it.card_id, (g.owned.get(it.card_id) ?? 0) + 1)
+      if (!g.ownedLangs.has(it.card_id)) g.ownedLangs.set(it.card_id, new Set())
+      g.ownedLangs.get(it.card_id)!.add(it.lang)
+    }
   }
 
   const out: SetGroup[] = []
@@ -66,14 +75,16 @@ export function buildSetGroups(p: {
     const missing: SetCard[] = []
     let mainCount: number | null = null
     if (cards) {
-      const main = cards.filter((c) => isMainSetNumber(c.localId, official))
-      mainCount = official ?? main.length
+      const prefix = mainNumberPrefix(cards.map((c) => c.localId))
+      const main = cards.filter((c) => isMainSetNumber(c.localId, official, prefix))
+      // official 0 heisst "unbekannt" (TCGdex, z. B. Mega-Evolution-Promos) – wie in isMainSetNumber
+      mainCount = official || main.length || null
       const mainIds = new Set(main.map((c) => c.id))
       for (const c of main) if (!g.owned.has(c.id)) missing.push(c)
       ownedMain = main.length - missing.length
       for (const id of g.owned.keys()) if (!mainIds.has(id)) ownedExtra++
     } else {
-      mainCount = official
+      mainCount = official || null
       for (const id of g.owned.keys()) {
         const localId = p.cardLocalIds.get(id)
         if (localId && isMainSetNumber(localId, official)) ownedMain++
@@ -103,6 +114,7 @@ export function buildSetGroups(p: {
       official,
       total,
       owned: g.owned,
+      ownedLang: new Map([...g.ownedLangs].map(([id, ls]) => [id, ls.has(displayLang) ? displayLang : [...ls][0]])),
       cards,
       mainCount,
       ownedMain,

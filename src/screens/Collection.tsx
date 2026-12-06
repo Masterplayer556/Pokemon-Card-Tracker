@@ -3,7 +3,7 @@ import { IconFilter, IconSearch } from '../components/icons'
 import { CardImage, Chips, Field, Header, Illustration, Sheet, SkeletonGrid } from '../components/ui'
 import { isFoil } from '../lib/cardinfo'
 import { compareLocalId } from '../lib/cardnumber'
-import { direction, formatMoney, formatPctChange } from '../lib/format'
+import { direction, formatMoney, formatPctChange, isoInZurich } from '../lib/format'
 import { priceTrend } from '../lib/pricing'
 import type { CardRow, Condition, Lang } from '../lib/types'
 import { CONDITION_LABEL, CONDITIONS, LANG_LABEL, LANG_SHORT, LANGS } from '../lib/types'
@@ -104,7 +104,7 @@ export function Collection() {
           value: null,
           gain: null,
           sale: null,
-          latest: item.created_at,
+          latest: '',
           trend: t && t.basis === 'history' ? t.pct : null,
         }
         map.set(key, g)
@@ -113,7 +113,9 @@ export function Collection() {
       if (r.value !== null) g.value = (g.value ?? 0) + r.value
       if (r.gain !== null) g.gain = (g.gain ?? 0) + r.gain
       if (r.sale !== null) g.sale = (g.sale ?? 0) + r.sale
-      const d = item.purchase_date ?? item.created_at
+      // Einheitlicher Schlüssel pro Exemplar: Kaufdatum (sonst Erfassungstag) und bei
+      // gleichem Tag die Erfassungszeit. Vorher wurden Kauf- und Erfassungsdatum gemischt.
+      const d = `${item.purchase_date ?? isoInZurich(new Date(item.created_at))}|${item.created_at}`
       if (d > g.latest) g.latest = d
     }
     const list = [...map.values()]
@@ -143,7 +145,8 @@ export function Collection() {
     let value = 0
     for (const g of groups) {
       count += g.items.length
-      value += f.status === 'sold' ? (g.sale ?? 0) : (g.value ?? 0)
+      // "Alle": Wert im Besitz plus Erlös der verkauften Exemplare (wie die Kacheln)
+      value += f.status === 'sold' ? (g.sale ?? 0) : f.status === 'all' ? (g.value ?? 0) + (g.sale ?? 0) : (g.value ?? 0)
     }
     return { count, value }
   }, [groups, f.status])
@@ -229,7 +232,7 @@ export function Collection() {
         ) : (
           <div class="grid">
             {groups.map((g) => (
-              <Tile key={g.key} g={g} sold={f.status === 'sold'} />
+              <Tile key={g.key} g={g} status={f.status} />
             ))}
           </div>
         )}
@@ -237,14 +240,14 @@ export function Collection() {
 
       <Sheet open={sheet} title="Filter & Sortierung" onClose={() => setSheet(false)}>
         <div class="stack">
-          <Field label="Sortieren nach">
+          <Field label="Sortieren nach" group>
             <Chips
               value={f.sort}
               onChange={(v) => update({ sort: v })}
               options={(Object.keys(SORT_LABEL) as Sort[]).map((s) => ({ value: s, label: SORT_LABEL[s] }))}
             />
           </Field>
-          <Field label="Status">
+          <Field label="Status" group>
             <Chips
               value={f.status}
               onChange={(v) => update({ status: v })}
@@ -309,19 +312,23 @@ export function Collection() {
   )
 }
 
-function Tile(props: { g: Group; sold: boolean }) {
+function Tile(props: { g: Group; status: Filters['status'] }) {
   const { g } = props
   const cur = currency.value
   const name = g.card?.name ?? g.cardId
   const href = paths.card(g.lang, g.cardId)
   const td = direction(g.trend, 0.01)
-  const amount = props.sold ? g.sale : g.value
+  // "Alle": Wert im Besitz plus Erlös verkaufter Exemplare – sonst zeigten nur noch verkaufte
+  // Karten "kein Preis"
+  const amount =
+    props.status === 'sold' ? g.sale : props.status === 'all' && g.sale !== null ? (g.value ?? 0) + g.sale : g.value
+  const sold = props.status === 'sold'
   return (
     <a class="tile" href={href} onClick={(e) => (e.preventDefault(), go(href))}>
       <CardImage image={g.card?.image} name={name} number={g.card?.local_id} foil={g.items.some((e) => isFoil(e.item.variant))}>
         {g.lang !== 'de' ? <span class="badge-tl">{LANG_SHORT[g.lang]}</span> : null}
         {g.items.length > 1 ? <span class="badge-tr red">×{g.items.length}</span> : null}
-        {td !== 'flat' && !props.sold ? (
+        {td !== 'flat' && !sold ? (
           <span class={`badge-bl ${td}`}>
             {formatPctChange(g.trend, 0)}
           </span>

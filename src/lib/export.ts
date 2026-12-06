@@ -1,6 +1,6 @@
 // Export der Sammlung als CSV (Excel, Semikolon) oder JSON.
 
-import { todayISO } from './format'
+import { isoInZurich, todayISO } from './format'
 import type { ItemResult } from './pricing'
 import type { CardRow, Currency, ItemRow } from './types'
 import { CONDITION_LABEL, LANG_SHORT } from './types'
@@ -67,7 +67,7 @@ export function toCsv(rows: ExportRow[], cur: Currency): string {
         round(r.gain),
         item.note ?? '',
         item.card_id,
-        item.created_at.slice(0, 10),
+        isoInZurich(new Date(item.created_at)), // Schweizer Datum, nicht UTC
       ]
         .map(csvCell)
         .join(';'),

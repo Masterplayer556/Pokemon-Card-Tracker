@@ -253,12 +253,27 @@ export function Spinner() {
   return <div class="spinner" role="status" aria-label="Lädt" />
 }
 
-export function Field(props: { label: string; children: ComponentChildren; hint?: ComponentChildren }) {
+/**
+ * Beschriftetes Formularfeld. Für ein einzelnes Eingabefeld ein <label> (Tipp auf den Text
+ * fokussiert das Feld). Mit `group` (Chips, Buttons, Foto) ein <div>: Ein <label> würde jeden
+ * Tipp auf die Beschriftung an den ersten Button weitergeben und ihn so auslösen.
+ */
+export function Field(props: { label: string; children: ComponentChildren; hint?: ComponentChildren; group?: boolean }) {
+  const hint = props.hint ? <div class="small muted" style={{ marginTop: '4px' }}>{props.hint}</div> : null
+  if (props.group) {
+    return (
+      <div class="field" role="group" aria-label={props.label}>
+        <span>{props.label}</span>
+        {props.children}
+        {hint}
+      </div>
+    )
+  }
   return (
     <label class="field">
       <span>{props.label}</span>
       {props.children}
-      {props.hint ? <div class="small muted" style={{ marginTop: '4px' }}>{props.hint}</div> : null}
+      {hint}
     </label>
   )
 }

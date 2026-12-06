@@ -8,6 +8,7 @@ import { fetchFx, fxForDay } from '../lib/fx'
 import { evaluateItem, makeContext, priceKey, type ItemResult } from '../lib/pricing'
 import { PHOTO_BUCKET, selectAll, supabase } from '../lib/supabase'
 import { tcgdex } from '../lib/tcgdex'
+import { replace } from './router'
 import type {
   CardRow,
   Condition,
@@ -76,8 +77,28 @@ export const setDetails = signal<{ cards: Map<string, SetCard[]>; prices: Map<st
 
 window.addEventListener('online', () => {
   online.value = true
-  if (auth.value.status === 'in') void refresh()
+  if (auth.value.status !== 'in') return
+  if (auth.value.offline) void leaveOfflineMode()
+  else void refresh()
 })
+
+/**
+ * Offline gestartet (Sitzung konnte nicht erneuert werden): sobald wieder Netz da ist,
+ * die Sitzung erneuern und normal weiterarbeiten. Ohne gültige Sitzung → Login.
+ */
+async function leaveOfflineMode(): Promise<void> {
+  const { data: s } = await supabase.auth.getSession().catch(() => ({ data: { session: null } }))
+  if (!auth.value.offline) return // onAuthStateChange war schneller
+  const session = s.session
+  if (!session) {
+    if (navigator.onLine) auth.value = { status: 'out' }
+    return
+  }
+  const changed = auth.value.userId !== session.user.id
+  auth.value = { status: 'in', userId: session.user.id, email: session.user.email, offline: false }
+  if (changed) await onSignedIn(session.user.id)
+  else await refresh()
+}
 window.addEventListener('offline', () => (online.value = false))
 
 // ---------- Abgeleitete Werte ----------
@@ -151,17 +172,21 @@ export async function bootstrap(): Promise<void> {
   supabase.auth.onAuthStateChange((event, session) => {
     if (event === 'PASSWORD_RECOVERY') {
       auth.value = { status: 'in', userId: session?.user.id, email: session?.user.email, recovery: true }
-      if (location.hash && !location.hash.startsWith('#/')) history.replaceState(null, '', location.pathname + '#/einstellungen')
+      // Zum Dialog "Neues Passwort". auth-js hat den Token-Hash schon geleert; location.replace
+      // löst (anders als history.replaceState) hashchange aus, also wechselt der Router mit.
+      replace('#/einstellungen')
       return
     }
     if (event === 'SIGNED_OUT') {
       auth.value = { status: 'out' }
       return
     }
-    if (session && (event === 'SIGNED_IN' || event === 'INITIAL_SESSION')) {
+    if (session && (event === 'SIGNED_IN' || event === 'INITIAL_SESSION' || event === 'TOKEN_REFRESHED')) {
+      const wasOffline = !!auth.value.offline
       const changed = auth.value.userId !== session.user.id || auth.value.status !== 'in'
       auth.value = { ...auth.value, status: 'in', userId: session.user.id, email: session.user.email, offline: false }
       if (changed) void onSignedIn(session.user.id)
+      else if (wasOffline) void refresh() // offline gestartet, Sitzung jetzt wieder gültig
     }
   })
 
@@ -201,7 +226,10 @@ export async function signIn(email: string, password: string): Promise<string | 
 
 export async function signOut(): Promise<void> {
   const userId = auth.value.userId
-  await supabase.auth.signOut().catch(() => undefined)
+  // Global abmelden; klappt das nicht (z. B. offline), wenigstens auf diesem Gerät –
+  // sonst stellt Supabase die Sitzung beim nächsten Netz wieder her.
+  const { error } = await supabase.auth.signOut().catch((e: unknown) => ({ error: e }))
+  if (error) await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined)
   if (userId) {
     await idbDel(cacheKey(userId)).catch(() => undefined)
     await idbDel(setCacheKey(userId)).catch(() => undefined)
@@ -228,9 +256,20 @@ export async function changePassword(password: string): Promise<string | null> {
 }
 
 let refreshing: Promise<void> | null = null
+/** Zählt lokale Änderungen (update()); ein Sync, während dem sich etwas geändert hat, ist veraltet. */
+let localRev = 0
+let resyncPending = false
 
 export function refresh(): Promise<void> {
-  if (!refreshing) refreshing = doRefresh().finally(() => (refreshing = null))
+  if (!refreshing) {
+    refreshing = doRefresh().finally(() => {
+      refreshing = null
+      if (resyncPending) {
+        resyncPending = false
+        void refresh()
+      }
+    })
+  }
   return refreshing
 }
 
@@ -242,16 +281,17 @@ async function doRefresh(): Promise<void> {
     return
   }
   syncState.value = { state: 'syncing' }
+  const startRev = localRev
   try {
     const [items, cards, prices, manual, settingsRes, sets, fxRows, snapshots, jobRes] = await Promise.all([
-      selectAll<ItemRow>('ct_items', '*', 'created_at'),
-      selectAll<CardRow>('ct_my_cards'),
-      selectAll<PriceRow>('ct_my_prices'),
-      selectAll<ManualPriceRow>('ct_manual_prices'),
+      selectAll<ItemRow>('ct_items', '*', ['created_at', 'id']),
+      selectAll<CardRow>('ct_my_cards', '*', ['card_id', 'lang']),
+      selectAll<PriceRow>('ct_my_prices', '*', ['card_id', 'market', 'variant']),
+      selectAll<ManualPriceRow>('ct_manual_prices', '*', ['card_id', 'lang', 'variant']),
       supabase.from('ct_settings').select('*').maybeSingle(),
-      selectAll<SetRow>('ct_my_sets', 'set_id,lang,name,serie_id,serie_name,release_date,logo,symbol,official,total,updated_at'),
-      selectAll<Fx>('ct_fx_rates', 'day,chf,usd', 'day'),
-      selectAll<SnapshotRow>('ct_value_snapshots', 'day,value_eur,value_chf,value_usd,invested_eur,invested_chf,invested_usd,items,priced', 'day'),
+      selectAll<SetRow>('ct_my_sets', 'set_id,lang,name,serie_id,serie_name,release_date,logo,symbol,official,total,updated_at', ['set_id', 'lang']),
+      selectAll<Fx>('ct_fx_rates', 'day,chf,usd', ['day']),
+      selectAll<SnapshotRow>('ct_value_snapshots', 'day,value_eur,value_chf,value_usd,invested_eur,invested_chf,invested_usd,items,priced', ['day']),
       supabase.from('ct_job_runs').select('*').eq('job', 'daily').order('started_at', { ascending: false }).limit(1).maybeSingle(),
     ])
     if (settingsRes.error) throw settingsRes.error
@@ -290,6 +330,18 @@ async function doRefresh(): Promise<void> {
       lastJob: (jobRes.data as JobRunRow | null) ?? null,
       syncedAt: new Date().toISOString(),
     }
+    if (auth.value.status !== 'in' || auth.value.userId !== userId) {
+      // Inzwischen abgemeldet oder anderer Nutzer: Daten nicht anzeigen und nicht cachen.
+      if (auth.value.status === 'in') resyncPending = true
+      else syncState.value = { state: 'idle' }
+      return
+    }
+    if (localRev !== startRev) {
+      // Während des Syncs wurde lokal etwas geändert (z. B. Karte erfasst): Die geladenen
+      // Daten sind älter und würden die Änderung verschlucken → verwerfen und neu laden.
+      resyncPending = true
+      return
+    }
     data.value = next
     syncState.value = { state: 'idle' }
     await persist()
@@ -312,11 +364,12 @@ async function persist(): Promise<void> {
 function update(fn: (d: AppData) => AppData): void {
   const d = data.value
   if (!d) return
+  localRev++
   data.value = fn(d)
   void persist()
 }
 
-function requireOnline(): boolean {
+export function requireOnline(): boolean {
   if (!navigator.onLine || auth.value.offline) {
     toast('Offline – Änderungen sind nur online möglich.', 'error')
     return false
@@ -366,8 +419,17 @@ async function saveCatalog(rc: ResolvedCard): Promise<void> {
   update((d) => {
     const cards = d.cards.filter((x) => !(x.card_id === cardRow.card_id && x.lang === cardRow.lang))
     cards.push(cardRow)
-    const keys = new Set(priceRows.map((r) => priceKey(r.card_id, r.market, r.variant)))
-    const prices = d.prices.filter((x) => !keys.has(priceKey(x.card_id, x.market, x.variant))).concat(priceRows)
+    // Frische Zeilen haben keine Werte von vor 7/30 Tagen (kommen aus der View ct_my_prices):
+    // die bisherigen übernehmen, sonst verschwindet der Trend bis zum nächsten Sync.
+    const old = new Map(d.prices.map((x) => [priceKey(x.card_id, x.market, x.variant), x]))
+    const fresh = priceRows.map((r) => {
+      const o = old.get(priceKey(r.card_id, r.market, r.variant))
+      if (!o) return r
+      const { day_7d, cm_trend_7d, tcp_market_7d, day_30d, cm_trend_30d, tcp_market_30d } = o
+      return { ...r, day_7d, cm_trend_7d, tcp_market_7d, day_30d, cm_trend_30d, tcp_market_30d }
+    })
+    const keys = new Set(fresh.map((r) => priceKey(r.card_id, r.market, r.variant)))
+    const prices = d.prices.filter((x) => !keys.has(priceKey(x.card_id, x.market, x.variant))).concat(fresh)
     return { ...d, cards, prices }
   })
 }
@@ -424,10 +486,17 @@ export async function addItems(rc: ResolvedCard, input: AddInput): Promise<ItemR
   if (error) throw error
   let items = inserted as ItemRow[]
   if (input.photo && items[0]) {
-    const path = await uploadPhoto(userId, items[0].id, input.photo)
-    const { data: upd, error: e2 } = await supabase.from('ct_items').update({ photo_path: path }).eq('id', items[0].id).select('*').single()
-    if (e2) throw e2
-    items = [upd as ItemRow, ...items.slice(1)]
+    // Die Exemplare sind schon gespeichert: ein Fehler beim Foto darf nicht als
+    // "Speichern fehlgeschlagen" enden, sonst erfasst man sie nochmals (Duplikate).
+    try {
+      const path = await uploadPhoto(userId, items[0].id, input.photo)
+      const { data: upd, error: e2 } = await supabase.from('ct_items').update({ photo_path: path }).eq('id', items[0].id).select('*').single()
+      if (e2) throw e2
+      items = [upd as ItemRow, ...items.slice(1)]
+    } catch (e) {
+      console.warn('Foto konnte nicht gespeichert werden', e)
+      toast('Karte gespeichert, aber das Foto nicht – im Kartendetail nochmals versuchen.', 'error')
+    }
   }
   update((d) => ({ ...d, items: [...d.items, ...items] }))
   ensureSet(rc).catch((e) => console.warn('Set konnte nicht gespeichert werden', e))
@@ -479,11 +548,25 @@ export async function deleteItem(item: ItemRow): Promise<boolean> {
 }
 
 /** Mehrere Exemplare rückgängig machen (z. B. direkt nach dem Erfassen). */
-export async function deleteItems(ids: string[]): Promise<void> {
-  if (!requireOnline() || ids.length === 0) return
-  const { error } = await supabase.from('ct_items').delete().in('id', ids)
-  if (error) throw error
+export async function deleteItems(ids: string[]): Promise<boolean> {
+  if (ids.length === 0) return true
+  if (!requireOnline()) return false
+  const photos = (data.value?.items ?? []).filter((i) => ids.includes(i.id) && i.photo_path).map((i) => i.photo_path!)
+  const { error } = await supabase
+    .from('ct_items')
+    .delete()
+    .in('id', ids)
+    .then(
+      (r) => r,
+      (e: unknown) => ({ error: e as Error }),
+    )
+  if (error) {
+    toast(`Rückgängig fehlgeschlagen: ${error.message}`, 'error')
+    return false
+  }
+  if (photos.length) await supabase.storage.from(PHOTO_BUCKET).remove(photos).catch(() => undefined)
   update((d) => ({ ...d, items: d.items.filter((i) => !ids.includes(i.id)) }))
+  return true
 }
 
 // ---------- Fotos ----------
@@ -571,9 +654,9 @@ export function pricesFor(cardId: string, lang: Lang): PriceRow[] {
 // ---------- Einstellungen ----------
 
 export async function saveSettings(patch: Partial<SettingsRow>): Promise<boolean> {
+  if (!requireOnline()) return false // erst prüfen, sonst bliebe die Änderung lokal hängen
   const before = data.value?.settings
   update((d) => ({ ...d, settings: { ...d.settings, ...patch } }))
-  if (!requireOnline()) return false
   const { error } = await supabase.from('ct_settings').upsert({ user_id: auth.value.userId, ...patch })
   if (error) {
     if (before) update((d) => ({ ...d, settings: before }))
@@ -603,8 +686,8 @@ async function doLoadSetDetails(): Promise<void> {
   if (!navigator.onLine || auth.value.offline) return
   try {
     const [sets, prices] = await Promise.all([
-      selectAll<SetRow>('ct_my_sets', 'set_id,lang,cards'),
-      selectAll<PriceRow>('ct_my_set_prices'),
+      selectAll<SetRow>('ct_my_sets', 'set_id,lang,cards', ['set_id', 'lang']),
+      selectAll<PriceRow>('ct_my_set_prices', '*', ['card_id', 'market', 'variant']),
     ])
     const cards = new Map<string, SetCard[]>()
     for (const s of sets) cards.set(`${s.set_id}|${s.lang}`, s.cards ?? [])

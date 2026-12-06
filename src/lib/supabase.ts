@@ -13,13 +13,17 @@ export const supabase = createClient(url, anonKey, {
 
 export const PHOTO_BUCKET = 'ct-photos'
 
-/** Alle Zeilen holen (PostgREST liefert max. 1000 pro Anfrage). */
-export async function selectAll<T>(table: string, columns = '*', order?: string): Promise<T[]> {
+/**
+ * Alle Zeilen holen (PostgREST liefert max. 1000 pro Anfrage). `order` muss die Zeilen eindeutig
+ * sortieren (z. B. Primärschlüssel), sonst können Seiten Zeilen doppelt liefern oder auslassen.
+ */
+export async function selectAll<T>(table: string, columns: string, order: string[]): Promise<T[]> {
   const out: T[] = []
   const size = 1000
   for (let from = 0; ; from += size) {
-    let q = supabase.from(table).select(columns).range(from, from + size - 1)
-    if (order) q = q.order(order)
+    let q = supabase.from(table).select(columns)
+    for (const k of order) q = q.order(k)
+    q = q.range(from, from + size - 1)
     const { data, error } = await q
     if (error) throw error
     out.push(...((data ?? []) as T[]))

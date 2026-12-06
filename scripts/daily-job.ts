@@ -49,6 +49,25 @@ if (!SUPABASE_URL || !SUPABASE_SERVICE_KEY) {
   process.exit(2)
 }
 
+/** Rolle des Keys: Mit dem anon/publishable-Key scheitert der Job an "permission denied". */
+function keyRole(key: string): string | null {
+  if (key.startsWith('sb_secret_')) return 'service_role'
+  if (key.startsWith('sb_publishable_')) return 'anon'
+  try {
+    return (JSON.parse(Buffer.from(key.split('.')[1], 'base64url').toString('utf8')) as { role?: string }).role ?? null
+  } catch {
+    return null
+  }
+}
+const role = keyRole(SUPABASE_SERVICE_KEY)
+if (role !== null && role !== 'service_role') {
+  console.error(
+    `SUPABASE_SERVICE_KEY ist ein "${role}"-Key, nötig ist der service_role-Key (bzw. ein sb_secret_-Key). ` +
+      'GitHub → Settings → Secrets → Actions → SUPABASE_SERVICE_KEY ersetzen (siehe docs/setup.md, Schritt 2).',
+  )
+  process.exit(2)
+}
+
 const db = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY, {
   auth: { persistSession: false, autoRefreshToken: false },
 })
@@ -57,11 +76,24 @@ const log = (...a: unknown[]) => console.log(new Date().toISOString().slice(11, 
 
 // ---------- Hilfen ----------
 
+/** Primärschlüssel je Tabelle: Seiten ohne eindeutige Sortierung können Zeilen doppelt liefern oder auslassen. */
+const ORDER_KEYS: Record<string, string[]> = {
+  ct_items: ['id'],
+  ct_cards: ['card_id', 'lang'],
+  ct_prices: ['card_id', 'market', 'variant'],
+  ct_settings: ['user_id'],
+  ct_manual_prices: ['user_id', 'card_id', 'lang', 'variant'],
+}
+
 async function selectAll<T>(table: string, columns = '*'): Promise<T[]> {
+  const keys = ORDER_KEYS[table]
+  if (!keys) throw new Error(`selectAll: Sortierschlüssel für ${table} fehlt`)
   const out: T[] = []
   const size = 1000
   for (let from = 0; ; from += size) {
-    const { data, error } = await db.from(table).select(columns).range(from, from + size - 1)
+    let q = db.from(table).select(columns)
+    for (const k of keys) q = q.order(k)
+    const { data, error } = await q.range(from, from + size - 1)
     if (error) throw new Error(`${table}: ${error.message}`)
     out.push(...((data ?? []) as T[]))
     if (!data || data.length < size) break
@@ -125,7 +157,12 @@ async function main() {
   let runId: number | null = null
   if (!DRY_RUN) {
     const { data, error } = await db.from('ct_job_runs').insert({ job: 'daily' }).select('id').single()
-    if (error) throw new Error(`ct_job_runs: ${error.message} – ist die SQL-Migration ausgeführt?`)
+    if (error) {
+      const hint = /permission denied/i.test(error.message)
+        ? 'ist SUPABASE_SERVICE_KEY wirklich der service_role-Key?'
+        : 'ist die SQL-Migration ausgeführt?'
+      throw new Error(`ct_job_runs: ${error.message} – ${hint}`)
+    }
     runId = data.id
   }
 
@@ -289,9 +326,22 @@ async function main() {
     const ownedPrices: PriceRow[] = DRY_RUN ? priceRows : []
     if (!DRY_RUN) {
       for (let i = 0; i < ownedIds.length; i += 150) {
-        const { data, error } = await db.from('ct_prices').select('*').in('card_id', ownedIds.slice(i, i + 150))
-        if (error) throw new Error(`ct_prices: ${error.message}`)
-        ownedPrices.push(...((data ?? []) as PriceRow[]))
+        // Seitenweise: pro Karte gibt es mehrere Preiszeilen (Varianten × Markt), 150 Karten
+        // können mehr als die 1000 Zeilen ergeben, die PostgREST pro Anfrage höchstens liefert.
+        const chunk = ownedIds.slice(i, i + 150)
+        for (let from = 0; ; from += 1000) {
+          const { data, error } = await db
+            .from('ct_prices')
+            .select('*')
+            .in('card_id', chunk)
+            .order('card_id')
+            .order('market')
+            .order('variant')
+            .range(from, from + 999)
+          if (error) throw new Error(`ct_prices: ${error.message}`)
+          ownedPrices.push(...((data ?? []) as PriceRow[]))
+          if (!data || data.length < 1000) break
+        }
       }
     }
     const settings = new Map((await selectAll<SettingsRow>('ct_settings')).map((s) => [s.user_id!, s]))

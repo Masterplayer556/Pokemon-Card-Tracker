@@ -78,6 +78,7 @@ function SearchAdd(props: { lang: Lang; prefs: AddPrefs; update: (p: Partial<Add
     const my = ++seq.current
     if (query.trim().length < 1) {
       setHits(null)
+      setLoading(false) // eine laufende Suche darf das wegen seq nicht mehr selbst zurücksetzen
       return
     }
     setLoading(true)

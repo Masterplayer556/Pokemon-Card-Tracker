@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   compareLocalId,
   isMainSetNumber,
+  mainNumberPrefix,
   localIdCandidates,
   normalizeLocalId,
   parseQuery,
@@ -16,6 +17,9 @@ describe('Kartennummern', () => {
     expect(parseQuery('Glurak 4/102')).toEqual({ name: 'Glurak', number: '4', total: 102 })
     expect(parseQuery('TG01')).toEqual({ name: null, number: 'TG01', total: null })
     expect(parseQuery('Glurak-ex 199/165')).toEqual({ name: 'Glurak-ex', number: '199', total: 165 })
+    // Unter-Serien (Radiant Collection, Trainer Gallery): keine Set-Grösse
+    expect(parseQuery('RC1/RC32')).toEqual({ name: null, number: 'RC1', total: null })
+    expect(parseQuery('TG01/TG30')).toEqual({ name: null, number: 'TG01', total: null })
   })
 
   it('vergleicht Nummern ohne führende Nullen', () => {
@@ -35,6 +39,17 @@ describe('Kartennummern', () => {
     expect(isMainSetNumber('102', 102)).toBe(true)
     expect(isMainSetNumber('103', 102)).toBe(false)
     expect(isMainSetNumber('TG01', 195)).toBe(false)
+  })
+
+  it('erkennt Hauptnummern in Promo-Sets mit Präfix (SWSH001)', () => {
+    expect(mainNumberPrefix(['1', '2', 'TG01'])).toBe('')
+    const promo = ['SWSH001', 'SWSH002', 'SWSH307']
+    const prefix = mainNumberPrefix(promo)
+    expect(prefix).toBe('SWSH')
+    expect(isMainSetNumber('SWSH001', 307, prefix)).toBe(true)
+    expect(isMainSetNumber('swsh307', 307, prefix)).toBe(true)
+    expect(isMainSetNumber('SWSH308', 307, prefix)).toBe(false)
+    expect(isMainSetNumber('SM01', 307, prefix)).toBe(false)
   })
 
   it('leitet die Set-ID aus der Karten-ID ab', () => {

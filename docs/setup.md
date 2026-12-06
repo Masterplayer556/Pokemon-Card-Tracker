@@ -37,10 +37,13 @@ Den service_role-Key findest du unter
 ## 4. Datenbank anlegen (SQL)
 
 1. Öffne den SQL Editor: <https://supabase.com/dashboard/project/vvgvlrwhnirooxoukbze/sql/new>
-2. Kopiere den ganzen Inhalt von
-   [`supabase/migrations/20261206120000_ct_init.sql`](../supabase/migrations/20261206120000_ct_init.sql)
-   (auf GitHub: Button "Copy raw file" oben rechts).
-3. Einfügen → **Run**.
+2. Kopiere nacheinander den ganzen Inhalt jeder Datei in
+   [`supabase/migrations/`](../supabase/migrations/), in der Reihenfolge der Dateinamen
+   (auf GitHub: Button "Copy raw file" oben rechts):
+   - `20261206120000_ct_init.sql` (Tabellen, Regeln, Bucket)
+   - `20261206170000_ct_security.sql` (nur echte Konten, keine anonymen Logins)
+   - `20261206170100_ct_set_prices_avg30.sql` (30-Tage-Schnitt für Set-Kosten)
+3. Jeweils einfügen → **Run**.
    - Falls Supabase warnt ("destructive operations" wegen `drop policy if exists`): bestätigen.
      Es werden nur Card-Tracker-Regeln (Präfix `ct_`) neu angelegt, nichts von deinen anderen Apps.
 4. Kontrolle:

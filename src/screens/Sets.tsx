@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from 'preact/hooks'
 
+import { NoData } from '../components/NoData'
 import { Header, Illustration, Ring, Spinner } from '../components/ui'
 import { formatMoney } from '../lib/format'
 import { fromEur } from '../lib/pricing'
@@ -38,7 +39,9 @@ export function Sets() {
     <>
       <Header title="Sets" />
       <div class="page">
-        {groups.length === 0 ? (
+        {!data.value ? (
+          <NoData />
+        ) : groups.length === 0 ? (
           <div class="empty">
             <Illustration />
             <h2>Noch keine Sets</h2>
