@@ -82,7 +82,9 @@ export function LineChart(props: {
 
   if (pts.length === 0) return null
 
-  const idx = active ?? pts.length - 1
+  // Nach einem Wechsel auf weniger Punkte (z. B. Zeitraum 1M) kann ein gewählter Index
+  // ausserhalb liegen – dann den letzten Punkt zeigen statt abzustürzen.
+  const idx = active !== null && active < pts.length ? active : pts.length - 1
   const cur = pts[idx]
   const [cx, cy] = geo.coords[idx]
 
