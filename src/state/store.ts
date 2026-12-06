@@ -644,9 +644,9 @@ export function pricesFor(cardId: string, lang: Lang): PriceRow[] {
 // ---------- Einstellungen ----------
 
 export async function saveSettings(patch: Partial<SettingsRow>): Promise<boolean> {
+  if (!requireOnline()) return false // erst prüfen, sonst bliebe die Änderung lokal hängen
   const before = data.value?.settings
   update((d) => ({ ...d, settings: { ...d.settings, ...patch } }))
-  if (!requireOnline()) return false
   const { error } = await supabase.from('ct_settings').upsert({ user_id: auth.value.userId, ...patch })
   if (error) {
     if (before) update((d) => ({ ...d, settings: before }))
