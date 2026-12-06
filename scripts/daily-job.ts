@@ -57,11 +57,24 @@ const log = (...a: unknown[]) => console.log(new Date().toISOString().slice(11, 
 
 // ---------- Hilfen ----------
 
+/** Primärschlüssel je Tabelle: Seiten ohne eindeutige Sortierung können Zeilen doppelt liefern oder auslassen. */
+const ORDER_KEYS: Record<string, string[]> = {
+  ct_items: ['id'],
+  ct_cards: ['card_id', 'lang'],
+  ct_prices: ['card_id', 'market', 'variant'],
+  ct_settings: ['user_id'],
+  ct_manual_prices: ['user_id', 'card_id', 'lang', 'variant'],
+}
+
 async function selectAll<T>(table: string, columns = '*'): Promise<T[]> {
+  const keys = ORDER_KEYS[table]
+  if (!keys) throw new Error(`selectAll: Sortierschlüssel für ${table} fehlt`)
   const out: T[] = []
   const size = 1000
   for (let from = 0; ; from += size) {
-    const { data, error } = await db.from(table).select(columns).range(from, from + size - 1)
+    let q = db.from(table).select(columns)
+    for (const k of keys) q = q.order(k)
+    const { data, error } = await q.range(from, from + size - 1)
     if (error) throw new Error(`${table}: ${error.message}`)
     out.push(...((data ?? []) as T[]))
     if (!data || data.length < size) break

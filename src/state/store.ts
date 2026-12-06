@@ -284,14 +284,14 @@ async function doRefresh(): Promise<void> {
   const startRev = localRev
   try {
     const [items, cards, prices, manual, settingsRes, sets, fxRows, snapshots, jobRes] = await Promise.all([
-      selectAll<ItemRow>('ct_items', '*', 'created_at'),
-      selectAll<CardRow>('ct_my_cards'),
-      selectAll<PriceRow>('ct_my_prices'),
-      selectAll<ManualPriceRow>('ct_manual_prices'),
+      selectAll<ItemRow>('ct_items', '*', ['created_at', 'id']),
+      selectAll<CardRow>('ct_my_cards', '*', ['card_id', 'lang']),
+      selectAll<PriceRow>('ct_my_prices', '*', ['card_id', 'market', 'variant']),
+      selectAll<ManualPriceRow>('ct_manual_prices', '*', ['card_id', 'lang', 'variant']),
       supabase.from('ct_settings').select('*').maybeSingle(),
-      selectAll<SetRow>('ct_my_sets', 'set_id,lang,name,serie_id,serie_name,release_date,logo,symbol,official,total,updated_at'),
-      selectAll<Fx>('ct_fx_rates', 'day,chf,usd', 'day'),
-      selectAll<SnapshotRow>('ct_value_snapshots', 'day,value_eur,value_chf,value_usd,invested_eur,invested_chf,invested_usd,items,priced', 'day'),
+      selectAll<SetRow>('ct_my_sets', 'set_id,lang,name,serie_id,serie_name,release_date,logo,symbol,official,total,updated_at', ['set_id', 'lang']),
+      selectAll<Fx>('ct_fx_rates', 'day,chf,usd', ['day']),
+      selectAll<SnapshotRow>('ct_value_snapshots', 'day,value_eur,value_chf,value_usd,invested_eur,invested_chf,invested_usd,items,priced', ['day']),
       supabase.from('ct_job_runs').select('*').eq('job', 'daily').order('started_at', { ascending: false }).limit(1).maybeSingle(),
     ])
     if (settingsRes.error) throw settingsRes.error
@@ -686,8 +686,8 @@ async function doLoadSetDetails(): Promise<void> {
   if (!navigator.onLine || auth.value.offline) return
   try {
     const [sets, prices] = await Promise.all([
-      selectAll<SetRow>('ct_my_sets', 'set_id,lang,cards'),
-      selectAll<PriceRow>('ct_my_set_prices'),
+      selectAll<SetRow>('ct_my_sets', 'set_id,lang,cards', ['set_id', 'lang']),
+      selectAll<PriceRow>('ct_my_set_prices', '*', ['card_id', 'market', 'variant']),
     ])
     const cards = new Map<string, SetCard[]>()
     for (const s of sets) cards.set(`${s.set_id}|${s.lang}`, s.cards ?? [])
