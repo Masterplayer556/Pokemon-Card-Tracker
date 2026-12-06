@@ -36,6 +36,7 @@ import {
   photoUrl,
   pricesFor,
   refreshCardPrices,
+  requireOnline,
   sellItem,
   setInfo,
   setItemPhoto,
@@ -195,6 +196,7 @@ export function CardDetail(props: { lang: Lang; cardId: string }) {
   }, [live, cardRow, priceRows, setName])
 
   const refresh = async () => {
+    if (!requireOnline()) return // meldet "Offline" selbst – nicht zusätzlich "Keine Preise gefunden"
     setRefreshing(true)
     try {
       const rc = await refreshCardPrices(cardId, lang)

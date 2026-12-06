@@ -368,7 +368,7 @@ function update(fn: (d: AppData) => AppData): void {
   void persist()
 }
 
-function requireOnline(): boolean {
+export function requireOnline(): boolean {
   if (!navigator.onLine || auth.value.offline) {
     toast('Offline – Änderungen sind nur online möglich.', 'error')
     return false
