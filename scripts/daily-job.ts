@@ -49,6 +49,25 @@ if (!SUPABASE_URL || !SUPABASE_SERVICE_KEY) {
   process.exit(2)
 }
 
+/** Rolle des Keys: Mit dem anon/publishable-Key scheitert der Job an "permission denied". */
+function keyRole(key: string): string | null {
+  if (key.startsWith('sb_secret_')) return 'service_role'
+  if (key.startsWith('sb_publishable_')) return 'anon'
+  try {
+    return (JSON.parse(Buffer.from(key.split('.')[1], 'base64url').toString('utf8')) as { role?: string }).role ?? null
+  } catch {
+    return null
+  }
+}
+const role = keyRole(SUPABASE_SERVICE_KEY)
+if (role !== null && role !== 'service_role') {
+  console.error(
+    `SUPABASE_SERVICE_KEY ist ein "${role}"-Key, nötig ist der service_role-Key (bzw. ein sb_secret_-Key). ` +
+      'GitHub → Settings → Secrets → Actions → SUPABASE_SERVICE_KEY ersetzen (siehe docs/setup.md, Schritt 2).',
+  )
+  process.exit(2)
+}
+
 const db = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY, {
   auth: { persistSession: false, autoRefreshToken: false },
 })
@@ -138,7 +157,12 @@ async function main() {
   let runId: number | null = null
   if (!DRY_RUN) {
     const { data, error } = await db.from('ct_job_runs').insert({ job: 'daily' }).select('id').single()
-    if (error) throw new Error(`ct_job_runs: ${error.message} – ist die SQL-Migration ausgeführt?`)
+    if (error) {
+      const hint = /permission denied/i.test(error.message)
+        ? 'ist SUPABASE_SERVICE_KEY wirklich der service_role-Key?'
+        : 'ist die SQL-Migration ausgeführt?'
+      throw new Error(`ct_job_runs: ${error.message} – ${hint}`)
+    }
     runId = data.id
   }
 
