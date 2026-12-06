@@ -68,13 +68,14 @@ export function buildSetGroups(p: {
     if (cards) {
       const prefix = mainNumberPrefix(cards.map((c) => c.localId))
       const main = cards.filter((c) => isMainSetNumber(c.localId, official, prefix))
-      mainCount = official ?? main.length
+      // official 0 heisst "unbekannt" (TCGdex, z. B. Mega-Evolution-Promos) – wie in isMainSetNumber
+      mainCount = official || main.length || null
       const mainIds = new Set(main.map((c) => c.id))
       for (const c of main) if (!g.owned.has(c.id)) missing.push(c)
       ownedMain = main.length - missing.length
       for (const id of g.owned.keys()) if (!mainIds.has(id)) ownedExtra++
     } else {
-      mainCount = official
+      mainCount = official || null
       for (const id of g.owned.keys()) {
         const localId = p.cardLocalIds.get(id)
         if (localId && isMainSetNumber(localId, official)) ownedMain++
