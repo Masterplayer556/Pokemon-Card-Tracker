@@ -171,7 +171,9 @@ export async function bootstrap(): Promise<void> {
   supabase.auth.onAuthStateChange((event, session) => {
     if (event === 'PASSWORD_RECOVERY') {
       auth.value = { status: 'in', userId: session?.user.id, email: session?.user.email, recovery: true }
-      if (location.hash && !location.hash.startsWith('#/')) history.replaceState(null, '', location.pathname + '#/einstellungen')
+      // Zum Dialog "Neues Passwort". auth-js hat den Token-Hash schon geleert; location.replace
+      // löst (anders als history.replaceState) hashchange aus, also wechselt der Router mit.
+      if (location.hash !== '#/einstellungen') location.replace('#/einstellungen')
       return
     }
     if (event === 'SIGNED_OUT') {
