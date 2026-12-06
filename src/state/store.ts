@@ -449,10 +449,17 @@ export async function addItems(rc: ResolvedCard, input: AddInput): Promise<ItemR
   if (error) throw error
   let items = inserted as ItemRow[]
   if (input.photo && items[0]) {
-    const path = await uploadPhoto(userId, items[0].id, input.photo)
-    const { data: upd, error: e2 } = await supabase.from('ct_items').update({ photo_path: path }).eq('id', items[0].id).select('*').single()
-    if (e2) throw e2
-    items = [upd as ItemRow, ...items.slice(1)]
+    // Die Exemplare sind schon gespeichert: ein Fehler beim Foto darf nicht als
+    // "Speichern fehlgeschlagen" enden, sonst erfasst man sie nochmals (Duplikate).
+    try {
+      const path = await uploadPhoto(userId, items[0].id, input.photo)
+      const { data: upd, error: e2 } = await supabase.from('ct_items').update({ photo_path: path }).eq('id', items[0].id).select('*').single()
+      if (e2) throw e2
+      items = [upd as ItemRow, ...items.slice(1)]
+    } catch (e) {
+      console.warn('Foto konnte nicht gespeichert werden', e)
+      toast('Karte gespeichert, aber das Foto nicht – im Kartendetail nochmals versuchen.', 'error')
+    }
   }
   update((d) => ({ ...d, items: [...d.items, ...items] }))
   ensureSet(rc).catch((e) => console.warn('Set konnte nicht gespeichert werden', e))
