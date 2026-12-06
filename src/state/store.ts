@@ -76,8 +76,28 @@ export const setDetails = signal<{ cards: Map<string, SetCard[]>; prices: Map<st
 
 window.addEventListener('online', () => {
   online.value = true
-  if (auth.value.status === 'in') void refresh()
+  if (auth.value.status !== 'in') return
+  if (auth.value.offline) void leaveOfflineMode()
+  else void refresh()
 })
+
+/**
+ * Offline gestartet (Sitzung konnte nicht erneuert werden): sobald wieder Netz da ist,
+ * die Sitzung erneuern und normal weiterarbeiten. Ohne gültige Sitzung → Login.
+ */
+async function leaveOfflineMode(): Promise<void> {
+  const { data: s } = await supabase.auth.getSession().catch(() => ({ data: { session: null } }))
+  if (!auth.value.offline) return // onAuthStateChange war schneller
+  const session = s.session
+  if (!session) {
+    if (navigator.onLine) auth.value = { status: 'out' }
+    return
+  }
+  const changed = auth.value.userId !== session.user.id
+  auth.value = { status: 'in', userId: session.user.id, email: session.user.email, offline: false }
+  if (changed) await onSignedIn(session.user.id)
+  else await refresh()
+}
 window.addEventListener('offline', () => (online.value = false))
 
 // ---------- Abgeleitete Werte ----------
@@ -158,10 +178,12 @@ export async function bootstrap(): Promise<void> {
       auth.value = { status: 'out' }
       return
     }
-    if (session && (event === 'SIGNED_IN' || event === 'INITIAL_SESSION')) {
+    if (session && (event === 'SIGNED_IN' || event === 'INITIAL_SESSION' || event === 'TOKEN_REFRESHED')) {
+      const wasOffline = !!auth.value.offline
       const changed = auth.value.userId !== session.user.id || auth.value.status !== 'in'
       auth.value = { ...auth.value, status: 'in', userId: session.user.id, email: session.user.email, offline: false }
       if (changed) void onSignedIn(session.user.id)
+      else if (wasOffline) void refresh() // offline gestartet, Sitzung jetzt wieder gültig
     }
   })
 
