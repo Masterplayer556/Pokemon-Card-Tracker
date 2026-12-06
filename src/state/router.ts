@@ -17,7 +17,12 @@ export type Tab = 'overview' | 'collection' | 'sets' | 'add' | 'settings'
 
 export function parseHash(hash: string): Route {
   const path = hash.replace(/^#/, '')
-  const parts = path.split('/').filter(Boolean).map(decodeURIComponent)
+  let parts: string[]
+  try {
+    parts = path.split('/').filter(Boolean).map(decodeURIComponent)
+  } catch {
+    return { name: 'overview' } // kaputtes %-Encoding (z. B. abgeschnittener Link) → Übersicht statt weisser Seite
+  }
   switch (parts[0]) {
     case 'sammlung':
       return { name: 'collection' }
