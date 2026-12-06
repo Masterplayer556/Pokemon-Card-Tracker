@@ -1,7 +1,7 @@
 // Set-Fortschritt berechnen (gemeinsam für Sets-Liste und Set-Detail).
 // DE und EN eines Sets zählen zusammen (gleiche Set-ID bei TCGdex), JP/CN sind eigene Sets.
 
-import { isMainSetNumber } from '../lib/cardnumber'
+import { isMainSetNumber, mainNumberPrefix } from '../lib/cardnumber'
 import { cheapestEur } from '../lib/pricing'
 import type { Fx, ItemRow, Lang, Market, PriceRow, SetCard, SetRow } from '../lib/types'
 import { marketOf } from '../lib/types'
@@ -66,7 +66,8 @@ export function buildSetGroups(p: {
     const missing: SetCard[] = []
     let mainCount: number | null = null
     if (cards) {
-      const main = cards.filter((c) => isMainSetNumber(c.localId, official))
+      const prefix = mainNumberPrefix(cards.map((c) => c.localId))
+      const main = cards.filter((c) => isMainSetNumber(c.localId, official, prefix))
       mainCount = official ?? main.length
       const mainIds = new Set(main.map((c) => c.id))
       for (const c of main) if (!g.owned.has(c.id)) missing.push(c)

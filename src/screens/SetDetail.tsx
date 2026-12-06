@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'preact/hooks'
 import { CardImage, Header, Segmented, Spinner } from '../components/ui'
-import { isMainSetNumber } from '../lib/cardnumber'
+import { isMainSetNumber, mainNumberPrefix } from '../lib/cardnumber'
 import { formatMoney, formatPct } from '../lib/format'
 import { cheapestEur, fromEur } from '../lib/pricing'
 import { tcgdex } from '../lib/tcgdex'
@@ -53,8 +53,9 @@ export function SetDetail(props: { market: Market; setId: string }) {
 
   const visible = useMemo(() => {
     if (!cards) return []
+    const prefix = mainNumberPrefix(cards.map((c) => c.localId))
     return cards.filter((c) => {
-      if (!pref.secret && !isMainSetNumber(c.localId, official)) return false
+      if (!pref.secret && !isMainSetNumber(c.localId, official, prefix)) return false
       const has = owned.has(c.id)
       if (pref.show === 'missing') return !has
       if (pref.show === 'owned') return has

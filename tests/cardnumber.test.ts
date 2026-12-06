@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   compareLocalId,
   isMainSetNumber,
+  mainNumberPrefix,
   localIdCandidates,
   normalizeLocalId,
   parseQuery,
@@ -35,6 +36,17 @@ describe('Kartennummern', () => {
     expect(isMainSetNumber('102', 102)).toBe(true)
     expect(isMainSetNumber('103', 102)).toBe(false)
     expect(isMainSetNumber('TG01', 195)).toBe(false)
+  })
+
+  it('erkennt Hauptnummern in Promo-Sets mit Präfix (SWSH001)', () => {
+    expect(mainNumberPrefix(['1', '2', 'TG01'])).toBe('')
+    const promo = ['SWSH001', 'SWSH002', 'SWSH307']
+    const prefix = mainNumberPrefix(promo)
+    expect(prefix).toBe('SWSH')
+    expect(isMainSetNumber('SWSH001', 307, prefix)).toBe(true)
+    expect(isMainSetNumber('swsh307', 307, prefix)).toBe(true)
+    expect(isMainSetNumber('SWSH308', 307, prefix)).toBe(false)
+    expect(isMainSetNumber('SM01', 307, prefix)).toBe(false)
   })
 
   it('leitet die Set-ID aus der Karten-ID ab', () => {

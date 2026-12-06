@@ -73,9 +73,36 @@ export function compareLocalId(a: string, b: string): number {
   return numericPart(a) - numericPart(b) || a.localeCompare(b)
 }
 
-/** Gehört die Nummer zum Hauptset (≤ offizielle Anzahl) oder ist sie eine Secret Rare / Extra? */
-export function isMainSetNumber(localId: string, official: number | null | undefined): boolean {
+/**
+ * Präfix der Hauptnummern eines Sets. Meist leer ("1" … "102"); bei Promo-Sets, in denen
+ * jede Karte ein Präfix hat (SWSH001, SM01, XY01 …), das häufigste Präfix.
+ */
+export function mainNumberPrefix(localIds: string[]): string {
+  const counts = new Map<string, number>()
+  for (const id of localIds) {
+    const m = /^([A-Za-z-]*)\d+$/.exec(id.trim())
+    if (!m) continue
+    const prefix = m[1].toUpperCase()
+    if (prefix === '') return ''
+    counts.set(prefix, (counts.get(prefix) ?? 0) + 1)
+  }
+  let best = ''
+  let bestCount = 0
+  for (const [prefix, n] of counts) if (n > bestCount) [best, bestCount] = [prefix, n]
+  return best
+}
+
+/**
+ * Gehört die Nummer zum Hauptset (≤ offizielle Anzahl) oder ist sie eine Secret Rare / Extra?
+ * `prefix`: Präfix der Hauptnummern (siehe mainNumberPrefix), z. B. "SWSH" bei Promo-Sets.
+ */
+export function isMainSetNumber(localId: string, official: number | null | undefined, prefix = ''): boolean {
   if (!official) return true
-  if (!/^\d+$/.test(localId.trim())) return false
-  return Number(localId) <= official
+  let id = localId.trim()
+  if (prefix) {
+    if (!id.toUpperCase().startsWith(prefix)) return false
+    id = id.slice(prefix.length)
+  }
+  if (!/^\d+$/.test(id)) return false
+  return Number(id) <= official
 }
