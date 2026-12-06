@@ -253,9 +253,20 @@ export async function changePassword(password: string): Promise<string | null> {
 }
 
 let refreshing: Promise<void> | null = null
+/** Zählt lokale Änderungen (update()); ein Sync, während dem sich etwas geändert hat, ist veraltet. */
+let localRev = 0
+let resyncPending = false
 
 export function refresh(): Promise<void> {
-  if (!refreshing) refreshing = doRefresh().finally(() => (refreshing = null))
+  if (!refreshing) {
+    refreshing = doRefresh().finally(() => {
+      refreshing = null
+      if (resyncPending) {
+        resyncPending = false
+        void refresh()
+      }
+    })
+  }
   return refreshing
 }
 
@@ -267,6 +278,7 @@ async function doRefresh(): Promise<void> {
     return
   }
   syncState.value = { state: 'syncing' }
+  const startRev = localRev
   try {
     const [items, cards, prices, manual, settingsRes, sets, fxRows, snapshots, jobRes] = await Promise.all([
       selectAll<ItemRow>('ct_items', '*', 'created_at'),
@@ -315,6 +327,12 @@ async function doRefresh(): Promise<void> {
       lastJob: (jobRes.data as JobRunRow | null) ?? null,
       syncedAt: new Date().toISOString(),
     }
+    if (localRev !== startRev) {
+      // Während des Syncs wurde lokal etwas geändert (z. B. Karte erfasst): Die geladenen
+      // Daten sind älter und würden die Änderung verschlucken → verwerfen und neu laden.
+      resyncPending = true
+      return
+    }
     data.value = next
     syncState.value = { state: 'idle' }
     await persist()
@@ -337,6 +355,7 @@ async function persist(): Promise<void> {
 function update(fn: (d: AppData) => AppData): void {
   const d = data.value
   if (!d) return
+  localRev++
   data.value = fn(d)
   void persist()
 }
