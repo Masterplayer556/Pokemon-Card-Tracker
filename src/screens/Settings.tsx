@@ -151,6 +151,11 @@ export function Settings() {
               >
                 <div class={`theme-swatch ${v}`}>
                   <i />
+                  <b>
+                    <span />
+                    <span />
+                    <span />
+                  </b>
                 </div>
                 {label}
               </button>

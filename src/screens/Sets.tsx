@@ -1,7 +1,8 @@
 import { useEffect, useMemo } from 'preact/hooks'
 
 import { NoData } from '../components/NoData'
-import { Header, Illustration, Ring, Spinner } from '../components/ui'
+import { IconCards, IconCheck, IconStack } from '../components/icons'
+import { Header, Illustration, Ring, Spinner, Stat } from '../components/ui'
 import { formatMoney } from '../lib/format'
 import { fromEur } from '../lib/pricing'
 import { LANG_SHORT } from '../lib/types'
@@ -104,7 +105,11 @@ function SetLine(props: { g: SetGroup; cur: ReturnType<typeof currency.peek> }) 
           </div>
         ) : null}
       </div>
-      {g.logo ? <img class="set-logo" src={`${g.logo}.webp`} alt="" loading="lazy" /> : null}
+      {g.logo ? (
+        <span class="set-logo-wrap">
+          <img class="set-logo" src={`${g.logo}.webp`} alt="" loading="lazy" />
+        </span>
+      ) : null}
     </a>
   )
 }
@@ -114,18 +119,9 @@ function SetsSummary(props: { groups: SetGroup[] }) {
   const unique = props.groups.reduce((s, g) => s + g.owned.size, 0)
   return (
     <div class="stat-grid" style={{ marginBottom: '14px' }}>
-      <div class="stat">
-        <div class="label">Sets</div>
-        <div class="value num">{props.groups.length}</div>
-      </div>
-      <div class="stat">
-        <div class="label">Komplett</div>
-        <div class="value num">{complete}</div>
-      </div>
-      <div class="stat">
-        <div class="label">Verschiedene Karten</div>
-        <div class="value num">{unique}</div>
-      </div>
+      <Stat label="Sets" tone="violet" icon={<IconStack />} value={<span class="num">{props.groups.length}</span>} />
+      <Stat label="Komplett" tone="green" icon={<IconCheck />} value={<span class="num">{complete}</span>} />
+      <Stat label="Verschiedene Karten" tone="blue" icon={<IconCards />} value={<span class="num">{unique}</span>} />
     </div>
   )
 }

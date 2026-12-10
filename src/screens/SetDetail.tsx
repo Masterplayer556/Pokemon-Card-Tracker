@@ -88,15 +88,20 @@ export function SetDetail(props: { market: Market; setId: string }) {
       <Header title={title} backTo={paths.sets()} />
       <div class="page stack">
         {g ? (
-          <div class="box stack">
+          <div class="box stack set-hero">
             <div class="row between">
-              <span class="num" style={{ fontSize: '22px', fontWeight: 800 }}>
-                {g.ownedMain}/{g.mainCount ?? '?'}
-              </span>
-              <span class="muted num">
-                {formatPct(pct, 0)}
-                {g.ownedExtra ? ` · +${g.ownedExtra} Secret` : ''}
-              </span>
+              <div>
+                <div class="eyebrow">Fortschritt</div>
+                <span class="set-hero-count num">
+                  {g.ownedMain}
+                  <small>/{g.mainCount ?? '?'}</small>
+                </span>
+                <div class="muted num small">
+                  {formatPct(pct, 0)}
+                  {g.ownedExtra ? ` · +${g.ownedExtra} Secret` : ''}
+                </div>
+              </div>
+              {g.logo ? <img class="set-hero-logo" src={`${g.logo}.webp`} alt="" /> : null}
             </div>
             <div class={`progress ${g.mainCount !== null && g.ownedMain >= g.mainCount ? 'done' : ''}`}>
               <div style={{ width: `${Math.min(100, pct * 100)}%` }} />

@@ -346,7 +346,7 @@ function QuickAdd(props: { prefs: AddPrefs; update: (p: Partial<AddPrefs>) => vo
 
   return (
     <>
-      <button class="list-item" style={{ border: '1px solid var(--border)', borderRadius: '14px' }} onClick={() => setPickSet(true)}>
+      <button class="list-item pick-card" onClick={() => setPickSet(true)}>
         <div class="grow">
           <div class="sub">Set ({LANG_SHORT[lang]})</div>
           <div class="title">{prefs.setId ? prefs.setName : 'Set wählen'}</div>

@@ -1,9 +1,82 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#E3350D"/>
-  <g transform="rotate(-8 32 32)">
-    <rect x="17" y="8" width="30" height="45" rx="4" fill="#fff" stroke="#1c1c1e" stroke-width="3"/>
-    <circle cx="32" cy="25" r="8" fill="#5ab3f0" stroke="#1c1c1e" stroke-width="3"/>
-    <circle cx="29.5" cy="22.5" r="2.2" fill="#fff"/>
-    <path d="M24 40h16M24 46h10" stroke="#1c1c1e" stroke-width="3" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  
+  <defs>
+    <radialGradient id="fbg" cx="26%" cy="14%" r="105%">
+      <stop offset="0" stop-color="#ff9447"/>
+      <stop offset=".38" stop-color="#f2461b"/>
+      <stop offset=".78" stop-color="#c8180f"/>
+      <stop offset="1" stop-color="#93091c"/>
+    </radialGradient>
+    <linearGradient id="fhinge" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8e0d0d"/>
+      <stop offset="1" stop-color="#5c0711"/>
+    </linearGradient>
+    <linearGradient id="fback" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4f8dff"/>
+      <stop offset=".55" stop-color="#3a4fe0"/>
+      <stop offset="1" stop-color="#6d28d9"/>
+    </linearGradient>
+    <linearGradient id="fholo" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ff7eb6"/>
+      <stop offset=".26" stop-color="#ffd166"/>
+      <stop offset=".5" stop-color="#7ef0c4"/>
+      <stop offset=".74" stop-color="#69c3ff"/>
+      <stop offset="1" stop-color="#b18cff"/>
+    </linearGradient>
+    <linearGradient id="fsheen" x1="0" y1="0" x2="1" y2="1">
+      <stop offset=".3" stop-color="#fff" stop-opacity="0"/>
+      <stop offset=".48" stop-color="#fff" stop-opacity=".55"/>
+      <stop offset=".6" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="flens" cx="38%" cy="34%" r="70%">
+      <stop offset="0" stop-color="#e6f6ff"/>
+      <stop offset=".28" stop-color="#7cc8ff"/>
+      <stop offset=".75" stop-color="#1f6fd1"/>
+      <stop offset="1" stop-color="#0b3a85"/>
+    </radialGradient>
+    <linearGradient id="fcoin" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffe082"/>
+      <stop offset=".5" stop-color="#ffc21a"/>
+      <stop offset="1" stop-color="#f08c00"/>
+    </linearGradient>
+    <filter id="fshadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#3a0006" flood-opacity=".45"/>
+    </filter>
+    <filter id="fsoft" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="5" stdDeviation="6" flood-color="#3a0006" flood-opacity=".4"/>
+    </filter>
+  </defs>
+  <clipPath id="fclip"><rect width="512" height="512" rx="112"/></clipPath>
+  <g clip-path="url(#fclip)">
+    <rect width="512" height="512" fill="url(#fbg)"/>
+    <g fill="none" stroke="#fff"><circle cx="262" cy="232" r="170" stroke-opacity=".09" stroke-width="22"/></g>
+    <g transform="translate(256 262) scale(1.12) translate(-256 -256)">
+  <g filter="url(#fshadow)">
+    <g transform="rotate(-16 196 270)">
+      <rect x="110" y="140" width="172" height="240" rx="18" fill="#fff"/>
+      <rect x="120" y="150" width="152" height="220" rx="12" fill="url(#fback)"/>
+      <circle cx="196" cy="260" r="58" fill="none" stroke="#fff" stroke-opacity=".18" stroke-width="8"/>
+      <circle cx="196" cy="260" r="36" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="8"/>
+      <path d="M196 236c3 15 9 21 24 24-15 3-21 9-24 24-3-15-9-21-24-24 15-3 21-9 24-24z" fill="#fff" fill-opacity=".75"/>
+    </g>
+    <g transform="rotate(9 296 250)">
+      <rect x="198" y="112" width="196" height="276" rx="20" fill="#fff"/>
+      <rect x="214" y="128" width="164" height="150" rx="12" fill="url(#fholo)"/>
+      <rect x="214" y="128" width="164" height="150" rx="12" fill="url(#fsheen)"/>
+      <circle cx="296" cy="203" r="50" fill="#fff"/>
+      <circle cx="296" cy="203" r="40" fill="url(#flens)"/>
+      <ellipse cx="282" cy="188" rx="13" ry="9" fill="#fff" fill-opacity=".85" transform="rotate(-30 282 188)"/>
+      <rect x="216" y="298" width="112" height="16" rx="8" fill="#e3e5ec"/>
+      <rect x="216" y="328" width="76" height="16" rx="8" fill="#e3e5ec"/>
+      <path d="M236 140c2 10 6 14 16 16-10 2-14 6-16 16-2-10-6-14-16-16 10-2 14-6 16-16z" fill="#fff"/>
+      <path d="M356 246c1.5 7 4 9.5 11 11-7 1.5-9.5 4-11 11-1.5-7-4-9.5-11-11 7-1.5 9.5-4 11-11z" fill="#fff" fill-opacity=".9"/>
+    </g>
+  </g>
+  <g filter="url(#fsoft)">
+    <circle cx="384" cy="388" r="64" fill="#fff"/>
+    <circle cx="384" cy="388" r="53" fill="url(#fcoin)"/>
+    <path d="M352 408l22-22 14 13 26-28" fill="none" stroke="#7a2e00" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M396 368h22v22" fill="none" stroke="#7a2e00" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+  </g></g>
   </g>
 </svg>

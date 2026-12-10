@@ -63,3 +63,23 @@ export const IconBolt = (p: P) => base([<path key="a" d="M13 2L4 14h7l-1 8 9-12h
 export const IconChevron = (p: P) => base([<path key="a" d="M9 18l6-6-6-6" />], p)
 export const IconTrash = (p: P) =>
   base([<path key="a" d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />], p)
+export const IconWallet = (p: P) =>
+  base(
+    [
+      <path key="a" d="M19 7V5.5A1.5 1.5 0 0 0 17.5 4h-12A2.5 2.5 0 0 0 3 6.5v11A2.5 2.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15" />,
+      <path key="b" d="M3 6.5A2.5 2.5 0 0 0 5.5 9H20v6h-4a3 3 0 0 1 0-6" />,
+    ],
+    p,
+  )
+export const IconGem = (p: P) =>
+  base([<path key="a" d="M6 3h12l4 6-10 12L2 9z" />, <path key="b" d="M2 9h20M12 21L8 9l4-6 4 6z" />], p)
+export const IconTrend = (p: P) => base([<path key="a" d="M3 17l6-6 4 4 8-8" />, <path key="b" d="M15 7h6v6" />], p)
+export const IconCards = (p: P) =>
+  base(
+    [
+      <rect key="a" x="8" y="3" width="12" height="16" rx="2" />,
+      <path key="b" d="M5 6.5l-1.4.4a1.5 1.5 0 0 0-1 1.8l3.2 11.6a1.5 1.5 0 0 0 1.8 1l6.9-1.9" />,
+    ],
+    p,
+  )
+export const IconCheck = (p: P) => base([<circle key="a" cx="12" cy="12" r="9" />, <path key="b" d="M8 12.5l2.7 2.7L16 9.8" />], p)
