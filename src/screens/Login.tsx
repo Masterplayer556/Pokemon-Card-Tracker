@@ -2,17 +2,10 @@ import { useState } from 'preact/hooks'
 import { Dex } from '../components/ui'
 import { resetPassword, signIn } from '../state/store'
 
+/** App-Motiv (Kartenfächer), erzeugt mit `npm run icons` aus scripts/icon-art.mjs. */
 export function Logo(props: { size?: number }) {
-  const s = props.size ?? 72
-  return (
-    <svg width={s} height={s} viewBox="0 0 64 64" aria-hidden="true">
-      <rect x="14" y="6" width="36" height="52" rx="5" fill="#fff" />
-      <rect x="14" y="6" width="36" height="52" rx="5" fill="none" stroke="#1c1c1e" stroke-width="3" />
-      <circle cx="32" cy="26" r="9" fill="#5ab3f0" stroke="#1c1c1e" stroke-width="3" />
-      <circle cx="29" cy="23" r="2.5" fill="#fff" />
-      <path d="M22 44h20M22 50h12" stroke="#1c1c1e" stroke-width="3" stroke-linecap="round" />
-    </svg>
-  )
+  const s = props.size ?? 112
+  return <img class="login-logo" src="./logo.svg" width={s} height={s} alt="" />
 }
 
 export function Login() {
@@ -48,7 +41,7 @@ export function Login() {
         <Dex />
         <Logo />
         <h1>Card Tracker</h1>
-        <div>Deine Pokémon-Sammlung</div>
+        <div class="login-tag">Deine Pokémon-Sammlung – erfassen, bewerten, verfolgen</div>
       </div>
       <form class="login-form stack" onSubmit={submit}>
         <label class="field">
