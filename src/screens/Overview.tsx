@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'preact/hooks'
-import { CardImage, Cond, Gain, Header, Illustration, Money, PctBadge, Rarity, Segmented } from '../components/ui'
+import { IconGem, IconTrend, IconWallet } from '../components/icons'
+import { CardImage, Cond, Gain, Header, Illustration, Money, PctBadge, Rarity, Segmented, Sparkline, Stat } from '../components/ui'
 import { isFoil } from '../lib/cardinfo'
 import { LineChart, type Point } from '../components/LineChart'
 import { NoData } from '../components/NoData'
@@ -43,7 +44,7 @@ function ItemRowLink(props: { e: Evaluated; cur: Currency; right: preact.Compone
   const { item, card } = props.e
   return (
     <a class="list-item" href={paths.card(item.lang, item.card_id)} onClick={(ev) => (ev.preventDefault(), go(paths.card(item.lang, item.card_id)))}>
-      {props.rank ? <span class="rank num">{props.rank}</span> : null}
+      {props.rank ? <span class={`rank num r${props.rank}`}>{props.rank}</span> : null}
       <div class="thumb">
         <CardImage image={card?.image} name={card?.name ?? item.card_id} foil={isFoil(item.variant)} />
       </div>
@@ -101,6 +102,14 @@ export function Overview() {
     const from = addDays(today, -Number(range))
     return snaps.filter((p) => p.x >= from)
   }, [d?.snapshots, cur, sum.value, range, owned.length, today])
+
+  // Mini-Verlauf im Gesamtwert-Kasten: letzte 90 Tage, unabhängig vom gewählten Zeitraum
+  const spark = useMemo(() => {
+    const from = addDays(today, -90)
+    const vals = (d?.snapshots ?? []).filter((s) => s.day < today && s.day >= from).map((s) => snapValue(s, cur))
+    if (owned.length) vals.push(sum.value)
+    return vals
+  }, [d?.snapshots, cur, sum.value, owned.length, today])
 
   const ch7 = useMemo(() => marketChange(owned, 7), [owned])
   const ch30 = useMemo(() => marketChange(owned, 30), [owned])
@@ -169,7 +178,8 @@ export function Overview() {
           <div class="eyebrow">
             Gesamtwert · {owned.length} {owned.length === 1 ? 'Karte' : 'Karten'}
           </div>
-          <div class="hero-value">{formatMoney(sum.value, cur)}</div>
+          <div class="hero-value num">{formatMoney(sum.value, cur)}</div>
+          {spark.length >= 2 ? <Sparkline values={spark} class="hero-spark" /> : null}
           <div class="hero-changes">
             <span class="change">
               <span class="muted">7 Tage</span>
@@ -217,31 +227,21 @@ export function Overview() {
         <section class="section">
           <h2 class="section-title">Investiert, Wert, Gewinn</h2>
           <div class="stat-grid">
-            <div class="stat">
-              <div class="label">Investiert</div>
-              <div class="value">
-                <Money value={sum.invested} cur={cur} />
-              </div>
-            </div>
-            <div class="stat">
-              <div class="label">Wert</div>
-              <div class="value">
-                <Money value={sum.value} cur={cur} />
-              </div>
-            </div>
-            <div class="stat">
-              <div class="label">Gewinn</div>
-              <div class="value">
-                <Gain value={sum.invested ? sum.unrealized : null} cur={cur} />
-              </div>
-            </div>
+            <Stat label="Investiert" tone="blue" icon={<IconWallet />} value={<Money value={sum.invested} cur={cur} />} />
+            <Stat label="Wert" tone="gold" icon={<IconGem />} value={<Money value={sum.value} cur={cur} />} />
+            <Stat
+              label="Gewinn"
+              tone={sum.invested && sum.unrealized < 0 ? 'loss' : 'green'}
+              icon={<IconTrend />}
+              value={<Gain value={sum.invested ? sum.unrealized : null} cur={cur} />}
+            />
           </div>
           <div class="small muted" style={{ marginTop: '8px' }}>
             Gewinn = Wert heute − Kaufpreis (nicht realisiert).
             {sum.withoutCost > 0 ? ` ${sum.withoutCost} ${sum.withoutCost === 1 ? 'Karte' : 'Karten'} ohne Kaufpreis nicht eingerechnet.` : ''}
           </div>
           {sum.sold > 0 ? (
-            <div class="box row between" style={{ marginTop: '10px' }}>
+            <div class="box row between realized" style={{ marginTop: '10px' }}>
               <span>
                 Realisiert <span class="small muted">({sum.sold} verkauft)</span>
               </span>

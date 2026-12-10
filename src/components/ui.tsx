@@ -1,7 +1,7 @@
 // Kleine, wiederverwendbare Bausteine.
 
 import type { ComponentChildren } from 'preact'
-import { useEffect, useRef, useState } from 'preact/hooks'
+import { useEffect, useId, useRef, useState } from 'preact/hooks'
 import { cardImage } from '../lib/tcgdex'
 import { direction, formatGain, formatMoney, formatPctChange } from '../lib/format'
 import { conditionLevel, rarityInfo, typeColor } from '../lib/cardinfo'
@@ -301,7 +301,7 @@ export function Rarity(props: { rarity: string | null | undefined; short?: boole
   if (!props.rarity) return null
   const info = rarityInfo(props.rarity)
   return (
-    <span class="rarity" title={props.rarity}>
+    <span class={`rarity ${info ? `tier-${info.tier}` : ''}`} title={props.rarity}>
       {info ? <span class="sym">{info.symbol}</span> : null}
       {props.short ? null : <span>{props.rarity}</span>}
     </span>
@@ -312,7 +312,7 @@ export function Rarity(props: { rarity: string | null | undefined; short?: boole
 export function Cond(props: { c: Condition }) {
   const level = conditionLevel(props.c)
   return (
-    <span class="cond" title={CONDITION_LABEL[props.c]}>
+    <span class={`cond l${level}`} title={CONDITION_LABEL[props.c]}>
       {props.c}
       <span class="cond-meter" aria-hidden="true">
         {[1, 2, 3, 4].map((i) => (
@@ -337,11 +337,29 @@ export function Ring(props: { value: number; done?: boolean; label?: string }) {
   const r = 20
   const c = 2 * Math.PI * r
   const v = Math.max(0, Math.min(1, props.value))
+  const id = useId()
   return (
     <div class={`ring ${props.done ? 'done' : ''}`} role="img" aria-label={props.label ?? `${Math.round(v * 100)} %`}>
       <svg viewBox="0 0 48 48">
+        <defs>
+          <linearGradient id={`rg${id}`} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" class="stop-a" />
+            <stop offset="1" class="stop-b" />
+          </linearGradient>
+        </defs>
         <circle class="track" cx="24" cy="24" r={r} fill="none" stroke-width="5" />
-        <circle class="bar" cx="24" cy="24" r={r} fill="none" stroke-width="5" stroke-linecap="round" stroke-dasharray={c} stroke-dashoffset={c * (1 - v)} />
+        <circle
+          class="bar"
+          cx="24"
+          cy="24"
+          r={r}
+          fill="none"
+          stroke={`url(#rg${id})`}
+          stroke-width="5"
+          stroke-linecap="round"
+          stroke-dasharray={c}
+          stroke-dashoffset={c * (1 - v)}
+        />
       </svg>
       <span>{props.done ? '✓' : `${Math.round(v * 100)}%`}</span>
     </div>
@@ -363,18 +381,94 @@ export function SkeletonGrid(props: { count?: number }) {
   )
 }
 
-/** Illustration für leere Zustände: Kartenstapel mit Pokédex-Linse. */
+/** Illustration für leere Zustände: Kartenfächer mit Holo-Karte und Pokédex-Linse. */
 export function Illustration() {
+  const id = useId()
   return (
     <svg class="illus" viewBox="0 0 160 120" aria-hidden="true">
-      <rect x="38" y="22" width="56" height="78" rx="7" transform="rotate(-14 66 61)" fill="var(--surface-2)" stroke="currentColor" stroke-width="2" />
-      <rect x="66" y="18" width="56" height="78" rx="7" transform="rotate(10 94 57)" fill="var(--surface)" stroke="currentColor" stroke-width="2" />
-      <rect x="52" y="16" width="56" height="80" rx="7" fill="var(--bg-elevated)" stroke="currentColor" stroke-width="2.5" />
-      <circle cx="80" cy="44" r="13" fill="var(--red-soft)" stroke="var(--red)" stroke-width="3" />
-      <circle cx="76" cy="40" r="3.5" fill="var(--bg-elevated)" />
-      <path d="M64 70h32M64 79h20" stroke="currentColor" stroke-width="3" stroke-linecap="round" />
-      <circle cx="122" cy="96" r="4" fill="var(--red)" opacity="0.5" />
-      <circle cx="34" cy="30" r="3" fill="var(--series)" opacity="0.5" />
+      <defs>
+        <linearGradient id={`ih${id}`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#ff7eb6" />
+          <stop offset=".3" stop-color="#ffd166" />
+          <stop offset=".55" stop-color="#7ef0c4" />
+          <stop offset=".8" stop-color="#69c3ff" />
+          <stop offset="1" stop-color="#b18cff" />
+        </linearGradient>
+        <linearGradient id={`ib${id}`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#4f8dff" />
+          <stop offset="1" stop-color="#6d28d9" />
+        </linearGradient>
+        <radialGradient id={`il${id}`} cx="38%" cy="34%" r="70%">
+          <stop offset="0" stop-color="#e6f6ff" />
+          <stop offset=".3" stop-color="#7cc8ff" />
+          <stop offset="1" stop-color="#1f6fd1" />
+        </radialGradient>
+      </defs>
+      <ellipse cx="80" cy="108" rx="46" ry="6" fill="currentColor" opacity=".25" />
+      <g transform="rotate(-14 58 62)">
+        <rect x="32" y="24" width="52" height="74" rx="7" fill="var(--card)" />
+        <rect x="36" y="28" width="44" height="66" rx="4" fill={`url(#ib${id})`} />
+        <circle cx="58" cy="61" r="12" fill="none" stroke="#fff" stroke-opacity=".4" stroke-width="3" />
+      </g>
+      <g transform="rotate(9 96 58)">
+        <rect x="66" y="16" width="60" height="84" rx="8" fill="var(--card)" stroke="var(--border)" />
+        <rect x="71" y="21" width="50" height="46" rx="4" fill={`url(#ih${id})`} />
+        <circle cx="96" cy="44" r="14" fill="#fff" />
+        <circle cx="96" cy="44" r="11" fill={`url(#il${id})`} />
+        <ellipse cx="92" cy="40" rx="3.5" ry="2.4" fill="#fff" opacity=".85" />
+        <rect x="72" y="74" width="34" height="5" rx="2.5" fill="var(--surface-3)" />
+        <rect x="72" y="84" width="22" height="5" rx="2.5" fill="var(--surface-3)" />
+      </g>
+      <path d="M136 22c1 5 3 7 8 8-5 1-7 3-8 8-1-5-3-7-8-8 5-1 7-3 8-8z" fill="#ffc21a" />
+      <path d="M24 72c.8 3.5 2 4.7 5.5 5.5-3.5.8-4.7 2-5.5 5.5-.8-3.5-2-4.7-5.5-5.5 3.5-.8 4.7-2 5.5-5.5z" fill="var(--red)" opacity=".7" />
+      <circle cx="140" cy="88" r="3" fill="var(--blue)" opacity=".6" />
+    </svg>
+  )
+}
+
+// ---------- Kennzahlen ----------
+
+export type Tone = 'red' | 'blue' | 'violet' | 'gold' | 'green' | 'teal' | 'loss'
+
+/** Kennzahl-Kachel mit farbigem Symbol. */
+export function Stat(props: { label: string; value: ComponentChildren; icon?: ComponentChildren; tone?: Tone }) {
+  return (
+    <div class={`stat ${props.icon ? 'has-icon' : ''} tone-${props.tone ?? 'red'}`}>
+      {props.icon ? (
+        <span class="stat-icon" aria-hidden="true">
+          {props.icon}
+        </span>
+      ) : null}
+      <div class="stat-body">
+        <div class="label">{props.label}</div>
+        <div class="value">{props.value}</div>
+      </div>
+    </div>
+  )
+}
+
+/** Kleine Verlaufslinie ohne Achsen (z. B. im Gesamtwert-Kasten). */
+export function Sparkline(props: { values: number[]; class?: string }) {
+  const id = useId()
+  const v = props.values
+  if (v.length < 2) return null
+  const min = Math.min(...v)
+  const max = Math.max(...v)
+  const w = 100
+  const h = 30
+  const pts = v.map((y, i) => [(i / (v.length - 1)) * w, h - 2 - ((y - min) / (max - min || 1)) * (h - 4)] as const)
+  const line = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(2)},${y.toFixed(2)}`).join('')
+  const area = `${line}L${w},${h}L0,${h}Z`
+  return (
+    <svg class={`sparkline ${props.class ?? ''}`} viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <linearGradient id={`sp${id}`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="currentColor" stop-opacity=".35" />
+          <stop offset="1" stop-color="currentColor" stop-opacity="0" />
+        </linearGradient>
+      </defs>
+      <path d={area} fill={`url(#sp${id})`} />
+      <path d={line} fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round" />
     </svg>
   )
 }

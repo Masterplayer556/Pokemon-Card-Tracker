@@ -1,10 +1,10 @@
 import { Fragment } from 'preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { AddForm } from '../components/AddForm'
-import { IconCamera, IconChevron, IconRefresh } from '../components/icons'
+import { IconCamera, IconCards, IconChevron, IconGem, IconRefresh, IconTrend } from '../components/icons'
 import { LineChart, type Point } from '../components/LineChart'
-import { CardImage, Chips, Cond, Field, Gain, Header, Money, PctBadge, Rarity, Sheet, Spinner, TypeChip } from '../components/ui'
-import { isFoil, typeColor } from '../lib/cardinfo'
+import { CardImage, Chips, Cond, Field, Gain, Header, Money, PctBadge, Rarity, Sheet, Spinner, Stat, TypeChip } from '../components/ui'
+import { isFoil, rarityInfo, typeColor } from '../lib/cardinfo'
 import { tcgdex, type TcgCard } from '../lib/tcgdex'
 import { resolveById, toPriceRows, type ResolvedCard } from '../lib/catalog'
 import { formatDate, formatDateTime, formatMoney, parseAmount, todayISO } from '../lib/format'
@@ -232,9 +232,9 @@ export function CardDetail(props: { lang: Lang; cardId: string }) {
             </div>
             <div class="detail-chips">
               {extra?.types?.map((t) => <TypeChip key={t} type={t} />)}
-              {extra?.hp ? <span class="pill">{extra.hp} KP</span> : null}
+              {extra?.hp ? <span class="pill hp">{extra.hp} KP</span> : null}
               {info.rarity ? (
-                <span class="pill">
+                <span class={`pill rarity-pill tier-${rarityInfo(info.rarity)?.tier ?? 'x'}`}>
                   <Rarity rarity={info.rarity} />
                 </span>
               ) : null}
@@ -251,22 +251,9 @@ export function CardDetail(props: { lang: Lang; cardId: string }) {
         {items.length ? (
           <section class="section">
             <div class="stat-grid">
-              <div class="stat">
-                <div class="label">Im Besitz</div>
-                <div class="value">{ownedResults.length}×</div>
-              </div>
-              <div class="stat">
-                <div class="label">Wert</div>
-                <div class="value">
-                  <Money value={totalValue} cur={cur} />
-                </div>
-              </div>
-              <div class="stat">
-                <div class="label">Gewinn</div>
-                <div class="value">
-                  <Gain value={totalGain} cur={cur} />
-                </div>
-              </div>
+              <Stat label="Im Besitz" tone="violet" icon={<IconCards />} value={`${ownedResults.length}×`} />
+              <Stat label="Wert" tone="gold" icon={<IconGem />} value={<Money value={totalValue} cur={cur} />} />
+              <Stat label="Gewinn" tone={totalGain !== null && totalGain < 0 ? 'loss' : 'green'} icon={<IconTrend />} value={<Gain value={totalGain} cur={cur} />} />
             </div>
           </section>
         ) : null}
@@ -291,11 +278,11 @@ export function CardDetail(props: { lang: Lang; cardId: string }) {
               <Chips value={activeVariant} onChange={setVariant} options={info.variants.map((v) => ({ value: v.key, label: v.label }))} label="Variante" />
             </div>
           ) : null}
-          <div class="box stack">
+          <div class="box stack price-box">
             <div class="row between" style={{ alignItems: 'flex-end' }}>
               <div>
-                <div class="small muted">Rohpreis (Near Mint)</div>
-                <div style={{ fontSize: '28px', fontWeight: 800 }}>{raw ? formatMoney(fromEur(raw.eur * langFactor, cur, fx.value), cur) : 'kein Preis'}</div>
+                <div class="eyebrow">Rohpreis (Near Mint)</div>
+                <div class="price-big num">{raw ? formatMoney(fromEur(raw.eur * langFactor, cur, fx.value), cur) : 'kein Preis'}</div>
               </div>
               <div style={{ textAlign: 'right' }}>
                 {raw ? (
@@ -386,7 +373,7 @@ function MarketBoxes(props: { row: PriceRow }) {
       {has(cm) ? (
         <div class="box">
           <div class="row between" style={{ marginBottom: '8px' }}>
-            <b>Cardmarket</b>
+            <b class="market-name cm">Cardmarket</b>
             <span class="small muted">EUR{r.cm_updated ? ` · ${formatDate(r.cm_updated.slice(0, 10))}` : ''}</span>
           </div>
           <dl class="kv" style={{ margin: '0px' }}>
@@ -404,7 +391,7 @@ function MarketBoxes(props: { row: PriceRow }) {
       {has(tcp) ? (
         <div class="box">
           <div class="row between" style={{ marginBottom: '8px' }}>
-            <b>TCGplayer</b>
+            <b class="market-name tcp">TCGplayer</b>
             <span class="small muted">USD{r.tcp_updated ? ` · ${formatDate(r.tcp_updated.slice(0, 10))}` : ''}</span>
           </div>
           <dl class="kv" style={{ margin: '0px' }}>

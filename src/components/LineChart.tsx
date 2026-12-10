@@ -1,7 +1,7 @@
 // Liniendiagramm für Wert- und Preisverlauf (eine Serie, SVG, ohne Bibliothek).
 // 2px-Linie, Fläche mit 10 % Deckkraft, Fadenkreuz beim Berühren, Tabelle als Alternative.
 
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
+import { useEffect, useId, useMemo, useRef, useState } from 'preact/hooks'
 import { formatCompact, formatDate, formatDateShort } from '../lib/format'
 
 export interface Point {
@@ -40,6 +40,7 @@ export function LineChart(props: {
   zero?: boolean
 }) {
   const wrap = useRef<HTMLDivElement>(null)
+  const gid = useId()
   const [width, setWidth] = useState(340)
   const [active, setActive] = useState<number | null>(null)
   const height = props.height ?? 180
@@ -126,6 +127,16 @@ export function LineChart(props: {
         style={{ outline: 'none' }}
       >
         <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
+          <defs>
+            <linearGradient id={`cl${gid}`} x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" class="stop-a" />
+              <stop offset="1" class="stop-b" />
+            </linearGradient>
+            <linearGradient id={`ca${gid}`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" class="stop-area" stop-opacity=".32" />
+              <stop offset="1" class="stop-area" stop-opacity="0" />
+            </linearGradient>
+          </defs>
           <g class="axis">
             {geo.t.map((v) => (
               <g key={v}>
@@ -146,14 +157,15 @@ export function LineChart(props: {
               </text>
             ))}
           </g>
-          {geo.area ? <path class="area" d={geo.area} /> : null}
+          {geo.area ? <path class="area" d={geo.area} fill={`url(#ca${gid})`} /> : null}
           {pts.length > 1 ? (
-            <path class="line" d={geo.line} stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+            <path class="line" d={geo.line} stroke={`url(#cl${gid})`} stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />
           ) : null}
           {active !== null ? (
             <line class="crosshair" x1={cx} x2={cx} y1={geo.padT} y2={geo.base} stroke-width="1" />
           ) : null}
-          <circle class="dot" cx={cx} cy={cy} r="4" stroke-width="2" />
+          <circle class="dot-halo" cx={cx} cy={cy} r="10" />
+          <circle class="dot" cx={cx} cy={cy} r="4.5" stroke-width="2.5" />
         </svg>
       </div>
       <details class="small muted" style={{ marginTop: '6px' }}>

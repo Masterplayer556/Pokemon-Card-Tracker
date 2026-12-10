@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'preact/hooks'
 import { IconFilter, IconSearch } from '../components/icons'
 import { CardImage, Chips, Field, Header, Illustration, Sheet, SkeletonGrid } from '../components/ui'
-import { isFoil } from '../lib/cardinfo'
+import { isFoil, rarityInfo } from '../lib/cardinfo'
 import { compareLocalId } from '../lib/cardnumber'
 import { direction, formatMoney, formatPctChange, isoInZurich } from '../lib/format'
 import { priceTrend } from '../lib/pricing'
@@ -323,8 +323,9 @@ function Tile(props: { g: Group; status: Filters['status'] }) {
   const amount =
     props.status === 'sold' ? g.sale : props.status === 'all' && g.sale !== null ? (g.value ?? 0) + g.sale : g.value
   const sold = props.status === 'sold'
+  const rarity = rarityInfo(g.card?.rarity)
   return (
-    <a class="tile" href={href} onClick={(e) => (e.preventDefault(), go(href))}>
+    <a class="tile" data-tier={rarity?.tier} href={href} onClick={(e) => (e.preventDefault(), go(href))}>
       <CardImage image={g.card?.image} name={name} number={g.card?.local_id} foil={g.items.some((e) => isFoil(e.item.variant))}>
         {g.lang !== 'de' ? <span class="badge-tl">{LANG_SHORT[g.lang]}</span> : null}
         {g.items.length > 1 ? <span class="badge-tr red">×{g.items.length}</span> : null}
@@ -335,7 +336,14 @@ function Tile(props: { g: Group; status: Filters['status'] }) {
         ) : null}
       </CardImage>
       <div class="tile-name">{name}</div>
-      <div class="tile-value num">{amount !== null ? formatMoney(amount, cur) : <span class="muted">kein Preis</span>}</div>
+      <div class="tile-meta">
+        <span class="tile-value num">{amount !== null ? formatMoney(amount, cur) : <span class="muted">kein Preis</span>}</span>
+        {rarity ? (
+          <span class={`rarity tier-${rarity.tier}`} title={g.card?.rarity ?? undefined}>
+            <span class="sym">{rarity.symbol}</span>
+          </span>
+        ) : null}
+      </div>
     </a>
   )
 }
