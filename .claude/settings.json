@@ -8,6 +8,7 @@
       "WebFetch",
       "WebSearch",
       "mcp__claude_ai_Supabase__*",
+      "mcp__Supabase__*",
       "mcp__github__*"
     ]
   }
